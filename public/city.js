@@ -51,7 +51,7 @@ function progress(){
  const remaining=nextRows().length;
  $('moreCity').hidden=!remaining;
  $('moreCity').textContent='Check '+Math.min(6,remaining)+' more';
- cityStatus(city.label+' · '+rows.length+' websites within '+km+' km of center · '+found.length+' menus read · '+(checked.length-found.length)+' unavailable'+
+ cityStatus(city.label+' · '+rows.length+' websites within '+km+' km of center · '+found.length+(found.length===1?' menu read · ':' menus read · ')+(checked.length-found.length)+' unavailable'+
    (rows.length===0?' · Try a larger distance.':remaining?' · '+remaining+' left in this cuisine.':' · No further websites in this selection.'));
 }
 async function batch(signal,one=null){

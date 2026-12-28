@@ -64,7 +64,7 @@ function currentLog(p){
  return {...log,ingredients:log.ingredients==='no'?'no':'',equipment:log.equipment==='no'?'no':'',prior:!!log.date};
 }
 const blocked=p=>['ingredients','equipment'].some(k=>currentLog(p)[k]==='no');
-const allowed=p=>!p.unread&&(!p.uncertain||p.group.leads>0)&&!p.retired&&!p.group.conflicts&&!p.group.unknown;
+const allowed=p=>!p.unread&&(p.group.leads>0||(!p.uncertain&&!Party.codes(p).length))&&!p.retired&&!p.group.conflicts&&!p.group.unknown;
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 $('prefs').innerHTML=icon('sliders')+'Diners';
 $('add').innerHTML=icon('plus')+'New place';

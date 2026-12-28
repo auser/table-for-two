@@ -65,9 +65,18 @@ const Party = (() => {
     }
     return s;
   }
+  // Symbols and short codes vary between menus. Never infer that a code
+  // means "free from" (or the opposite) without a verified menu legend.
+  function codes(item){
+    const source=[item.dish,item.evidence].filter(Boolean).join('·');
+    return [...new Set(Array.from(source.matchAll(/(?:\(|\[)\s*([a-zA-Z]{1,5}(?:\s*[,/+& -]\s*[a-zA-Z]{1,5})*)\s*(?:\)|\])|(?:^|\s)([A-Z]{1,3}(?:[,/+][A-Z]{1,3})*)(?=\s*$|[·|])/g),
+      m=>m[1]||m[2]).filter(k=>!['USD','CAD','EUR','GBP'].includes(k)))];
+  }
   function check(item,person) {
     const s=words([item.dish,item.evidence,item.type==='raw'?'raw':''].join(' '));
     const conflict=[],questions=[];
+    const markers=codes(item);
+    if(markers.length)questions.push('Verify menu code with the kitchen · '+markers.join(', '));
     const avoid=split([person.allergies,person.avoid,person.cooked?'raw':''].join(','));
     for (const term of avoid){
       const name=normalize(term), group=aliases[name]||name;
@@ -137,6 +146,6 @@ const Party = (() => {
     return ['Hi! We’re considering '+p.name+' for '+lines.length+(lines.length===1?' person.':' people.')+' Can we speak with the chef about these requests?',...lines,
       'Please confirm the full recipe for each dish, including sauces, marinades, stock and cooking fats. How is the equipment shared? Please tell us if anything is uncertain.'].join('\n\n');
   }
-  return {profile,migrate,check,compare,scope,call,split,normalize,labelList};
+  return {profile,migrate,check,compare,scope,call,split,normalize,labelList,codes};
 })();
 if(typeof module!=='undefined')module.exports=Party;

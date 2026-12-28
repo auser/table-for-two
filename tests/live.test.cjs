@@ -82,3 +82,16 @@ test('published stylesheet includes the existing grid, mobile layout and live se
  for(const selector of ['#grid{display:grid','.card{cursor:pointer','@media(max-width:660px)','.finder{','.nearbyRow{'])assert(css.includes(selector),selector);
  assert.equal(css.split('{').length,css.split('}').length);
 });
+test('unexplained codes cannot pass an exclusion filter or a group match',()=>{
+ const d=party.profile({avoid:'Dairy'},'test');
+ for(const code of ['(D)','(d)','[D]','(D, N)','(GF/D)','(DF)',' D']){
+   const p={dish:'Tandoori salmon '+code,evidence:'Salmon with spinach and masala',type:'other'};
+   const group=party.compare(p,[d],['salmon']);
+   assert.equal(group.leads,0,code);
+   assert(group.diners[0].best.questions.some(q=>q.includes('menu code')));
+ }
+ const alternate=party.compare({dish:'Grilled fish (D)',evidence:'Salmon (D)',options:[
+   {dish:'Chicken',evidence:'Chicken with rice'}
+ ]},[d],['salmon']);
+ assert.equal(alternate.leads,0);
+});
