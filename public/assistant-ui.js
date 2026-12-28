@@ -184,7 +184,7 @@ const openAssistant=(()=>{
    cancelMain();
    if(!enabled)shutdown('');
    setOptIn(enabled);
-   if(discovery){discovery.model=null;render()}
+   if(discovery){discovery.model=null;discovery.aiError=null;render()}
  };
  open.cancelMain=cancelMain;
  open.rankMain=(list,request,listener)=>{

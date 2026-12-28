@@ -28,9 +28,10 @@
 <select id="radius" aria-label="Distance from city center"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="20">20 km</option></select>
 <button class="primary" id="lookup">Search city</button>
 </form>
-<p class="small muted">Search checks up to 12 websites near the city center using OpenStreetMap. City lookup by <a href="https://open-meteo.com/">Open-Meteo</a> and GeoNames. Menu lookup uses Vercel with Jina Reader as a fallback. Dietary filters stay here.</p></details>
+<p class="small muted">Search keeps checking matching websites near the city center while this tab is open. You can pause and resume. Listings come from OpenStreetMap. City lookup by <a href="https://open-meteo.com/">Open-Meteo</a> and GeoNames. Menu lookup uses Vercel with Jina Reader as a fallback. Dietary filters stay here.</p></details>
 <div class="cityBar"><select hidden aria-label="Choose city" id="cityOptions"></select><span id="liveStatus" role="status"></span>
-<button hidden id="stopCity" class="outline">Stop</button><button hidden id="moreCity" class="primary">Check more</button><button hidden id="returnHome" class="outline">Back to Bay Area</button></div>
+<button hidden id="stopCity" class="outline">Stop</button><button hidden id="moreCity" class="primary">Resume search</button><button hidden id="returnHome" class="outline">Back to Bay Area</button></div>
+<progress id="scanProgress" aria-label="Menu search progress" hidden></progress>
 <div id="rankStatus" role="status" hidden></div>
 </section>
 <div class="tools"><div id="chips"></div></div>

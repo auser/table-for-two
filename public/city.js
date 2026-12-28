@@ -18,9 +18,8 @@ let areaSearch=null,task=null,locations=[];
 function cityStatus(message){$('liveStatus').textContent=message}
 function busy(running){
  $('stopCity').hidden=!running;
- $('moreCity').disabled=running;
- $('lookup').disabled=running;
- $('cityOptions').disabled=running;
+ $('stopCity').textContent='Cancel';
+ if(running)$('moreCity').hidden=$('scanProgress').hidden=true;
 }
 function stopCity(){
  task?.abort();
@@ -29,9 +28,9 @@ function stopCity(){
 }
 function leaveCity(){
  clearDiscovery();
- stopCity();areaSearch=null;shortcuts();
+ areaSearch=null;shortcuts();
  $('cityOptions').hidden=$('moreCity').hidden=$('returnHome').hidden=true;
- $('where').hidden=false;
+ $('where').hidden=false;$('scanProgress').hidden=true;
  cityStatus('');
 }
 async function runCity(fn){
@@ -44,8 +43,9 @@ async function runCity(fn){
      discovery=null;rankingStatus('Live lookup failed. Showing current filter results only.');
    }
    if(!controller.signal.aborted)cityStatus((e.name==='TimeoutError'?'Request timed out.':e.name==='TypeError'?'Could not reach the lookup service.':e.message)+' Try again or browse saved places.');
- }finally{if(task===controller){task=null;busy(false);
-   const message=$('liveStatus').textContent;render();cityStatus(message)
+ }finally{if(task===controller){
+   controller.abort();task=null;busy(false);
+   const message=$('liveStatus').textContent;render();cityStatus(message);
  }}
 }
 function nextRows(){
@@ -53,21 +53,34 @@ function nextRows(){
 }
 function progress(){
  if(!areaSearch)return;
- const {rows,city,km}=areaSearch,checked=rows.filter(p=>p.tried),found=checked.filter(p=>!p.unread);
+ const {rows,city,km,paused}=areaSearch;
+ const checked=rows.filter(p=>p.tried),found=checked.filter(p=>!p.unread).length;
  const remaining=nextRows().length;
- $('moreCity').hidden=!remaining;
- $('moreCity').textContent='Check '+Math.min(6,remaining)+' more';
- cityStatus(city.label+' · '+rows.length+' websites within '+km+' km of center · '+found.length+(found.length===1?' menu read · ':' menus read · ')+(checked.length-found.length)+' unavailable'+
-   (rows.length===0?' · Try a larger distance.':remaining?' · '+remaining+' left in this cuisine.':' · No further websites in this selection.'));
+ $('moreCity').hidden=!!task||!remaining;
+ $('moreCity').textContent=paused?'Resume search':'Search remaining';
+ $('scanProgress').hidden=!rows.length;
+ $('scanProgress').max=checked.length+remaining||1;
+ $('scanProgress').value=checked.length;
+ const state=!rows.length?'Try a larger distance.':!remaining?'Search complete for this selection.':
+   (paused?'Paused · ':task?'Searching · ':'')+remaining+' left';
+ cityStatus(city.label+' · '+rows.length+' websites within '+km+' km · '+checked.length+' checked · '+
+   found+(found===1?' menu read · ':' menus read · ')+(checked.length-found)+' unavailable · '+state);
 }
-async function batch(signal,one=null,limit=6){
- const list=one?[one]:nextRows().slice(0,limit);
- let complete=0,notice='';
- const status=()=>cityStatus(areaSearch.city.label+' · '+areaSearch.rows.length+' restaurants found · Checking menus '+complete+' of '+list.length+'…');
- status();
- let cursor=0;
+function delay(ms,signal){
+ signal.throwIfAborted();
+ return new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);
+   function abort(){clearTimeout(timer);reject(signal.reason)}
+   signal.addEventListener('abort',abort,{once:true});
+ });
+}
+// Shared across searches so changing a filter or resuming cannot skip a cooldown.
+let retryAt=0;
+async function batch(signal,list){
+ let cursor=0,limited=false;
  async function worker(){
-   while(cursor<list.length&&!notice){
+   while(cursor<list.length&&!limited){
+     signal.throwIfAborted();
      const p=list[cursor++];
      try{
        const [lead,...options]=await Live.check(p,signal);
@@ -75,16 +88,71 @@ async function batch(signal,one=null,limit=6){
        Object.assign(p,lead,{options,unread:false,fresh:true,note:'Extracted from a public page. Verify the dish, location, ingredients and preparation with the kitchen.'});
      }catch(e){
        signal.throwIfAborted();
-       if(/limit/i.test(e.message)){notice=e.message;break}
+       if(e.retryAfter){
+         limited=true;
+         retryAt=Math.max(retryAt,Date.now()+e.retryAfter);
+         break;
+       }
        p.dish='Menu unavailable';p.note='Could not identify menu items. The website may be blocked, image-only or missing a menu. Contact the restaurant.';
      }
-     p.tried=true;complete++;
-     remember(p);render();status();
+     p.tried=true;
+     remember(p);
+     if(isSaved(p.id)||state.log[p.id])persist();
+     if(!p.unread||!discovery)render();
+     progress();
    }
  }
  await Promise.all([worker(),worker(),worker()]);
- signal.throwIfAborted();persist();render();progress();
- if(notice)cityStatus($('liveStatus').textContent+' '+notice);
+ signal.throwIfAborted();
+ return limited;
+}
+async function scanMenus(signal,one=null){
+ const area=areaSearch;
+ task.scanning=true;
+ $('stopCity').textContent='Pause search';
+ if(!one)area.paused=false;
+ progress();
+ let consecutiveLimits=0;
+ while(true){
+   signal.throwIfAborted();
+   const list=one?[one]:nextRows().slice(0,6);
+   if(!list.length)break;
+   while(retryAt>Date.now()){
+     const ms=retryAt-Date.now();
+     progress();
+     cityStatus($('liveStatus').textContent+' · Reader busy. Retrying automatically in '+Math.ceil(ms/1000)+'s.');
+     await delay(Math.min(ms,2147483647),signal);
+   }
+   const limited=await batch(signal,list);
+   signal.throwIfAborted();
+   if(limited){
+     if(++consecutiveLimits>=4){
+       area.paused=true;progress();
+       cityStatus($('liveStatus').textContent+' · Reader is still busy. Resume later.');
+       return;
+     }
+   }else consecutiveLimits=0;
+   // Compare only at batch boundaries. Keep the rules ranking live throughout.
+   task.checkpoint=true;render();task.checkpoint=false;
+   if(one&&!limited)break;
+   if(!nextRows().length)break;
+   if(!limited)await delay(1500,signal);
+ }
+ progress();
+}
+function pauseSearch(){
+ const scanning=task?.scanning;
+ stopCity();
+ if(scanning){areaSearch.paused=true;persist()}
+ else if(discovery?.waiting)clearDiscovery();
+ render();
+ if(!scanning)cityStatus('Search canceled.');
+}
+function updateCuisine(){
+ if(areaSearch&&!areaSearch.paused&&(!task||task.scanning)){
+   runCity(scanMenus);
+ }
+ render();
 }
 async function selectLocation(city,signal,main=false){
  const km=Number($('radius').value);
@@ -107,7 +175,7 @@ async function selectLocation(city,signal,main=false){
  saved=false;visibleCount=36;areaSearch={rows,city,km};shortcuts();
  $('area').value='';$('where').hidden=true;$('returnHome').hidden=false;
  render();
- await batch(signal,null,main?12:6);
+ await scanMenus(signal);
 }
 function initCity(){
  shortcuts();
@@ -137,9 +205,9 @@ function initCity(){
  };
  $('cityOptions').onchange=()=>{clearDiscovery();runCity(signal=>selectLocation(locations[+$('cityOptions').value],signal))};
  $('mainSearch').onsubmit=submitSearch;
- $('moreCity').onclick=()=>runCity(signal=>batch(signal));
+ $('moreCity').onclick=()=>runCity(scanMenus);
  $('returnHome').onclick=()=>reset();
- $('stopCity').onclick=()=>{clearDiscovery();stopCity();render();progress();cityStatus('Stopped. '+(areaSearch?$('liveStatus').textContent:''))};
+ $('stopCity').onclick=pauseSearch;
 }
 
 
@@ -148,11 +216,12 @@ function initCity(){
 let discovery=null;
 function clearDiscovery(){
  $('rankStatus').hidden=true;
+ if(task?.scanning&&areaSearch)areaSearch.paused=true;
+ stopCity();
+ cityStatus('');
  if(!discovery)return;
  discovery=null;
  openAssistant.cancelMain();
- stopCity();
- cityStatus('');
 }
 function rankingStatus(message){
  $('rankStatus').textContent=message;
@@ -164,12 +233,11 @@ function rankResults(places,q){
  if(flow.waiting)return [];
  const people=activeDiners();
  const eligible=places.filter(p=>allowed(p)&&!blocked(p));
- const ranked=MenuAssistant.shortlist(eligible,q,Party,DinnerSearch);
+ const ranked=MenuAssistant.shortlist(eligible,q,Party,DinnerSearch,flow.cache??=new WeakMap());
  const list=ranked.slice(0,6);
  const context=JSON.stringify([people.map(p=>[p.id,p.version]),list.map(r=>[r.p.id,r.orders])]);
  if(flow.model&&flow.model.context!==context){
    flow.model=null;
-   openAssistant.cancelMain();
  }
  if(!people.length&&q.group){
    rankingStatus('Select who’s eating in Diners to rank for everyone. These menus have not been checked against any profiles.');
@@ -181,16 +249,23 @@ function rankResults(places,q){
    rankingStatus(task?'Checking menus for possible dishes…':'No menu matched all checks. Try more menus or confirm details directly with a kitchen.');
    return [];
  }
- if(!task&&!flow.model&&$('useAI').checked&&list.length>1){
+ if((!task||task.checkpoint)&&!flow.model&&!flow.inference&&!flow.aiError&&$('useAI').checked&&list.length>1){
    const model=flow.model={context,message:'Preparing on-device comparison…'};
+   flow.inference=model;
    const current=()=>discovery===flow&&flow.model===model;
    const update=message=>{if(current()){model.message=message;rankingStatus(basis+' '+message)}};
    openAssistant.rankMain(list,flow.prompt,{
      status:update,
-     cancel:()=>update('AI comparison paused. Showing the rules ranking.'),
-     fail:reason=>update(reason+' Showing the rules ranking.'),
+     cancel:()=>{flow.inference=null;update('AI comparison paused. Showing the rules ranking.')},
+     fail:reason=>{
+       flow.inference=null;
+       flow.aiError=reason+' Showing the rules ranking.';
+       if(discovery===flow)render();
+     },
      done:data=>{
-       if(!current())return;
+       flow.inference=null;
+       if(discovery!==flow)return;
+       if(!current()){render();return}
        model.choice=list[data.index].p.id;
        model.message='On-device AI picked a first option from '+list.length+' candidates. Other results follow the profile ranking.';
        render();
@@ -200,7 +275,7 @@ function rankResults(places,q){
  const choice=flow.model?.choice;
  const first=ranked.findIndex(r=>r.p.id===choice);
  if(first>0)ranked.unshift(...ranked.splice(first,1));
- rankingStatus(basis+' '+(flow.model?.message||(list.length===1?'One menu to check.':'Using local rules.')));
+ rankingStatus(basis+' '+(flow.aiError||flow.model?.message||(list.length===1?'One menu to check.':'Using local rules.')));
  return ranked.map(({p,orders,minimum},i)=>{
    // Keep the dish shown in each card and its kitchen script in sync.
    for(const [j,d] of p.group.diners.entries()){
@@ -214,7 +289,7 @@ function rankResults(places,q){
 }
 function submitSearch(e){
  e.preventDefault();
- clearDiscovery();stopCity();
+ clearDiscovery();
  const prompt=$('search').value.trim(),q=query();
  const typed=q.areas.length===1?q.areas[0]:null;
  const selected=$('area').value;

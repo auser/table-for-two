@@ -91,3 +91,6 @@ label.entry{display:block;font-size:.93rem;font-weight:600;margin-top:14px}.entr
 #rankStatus{margin-top:12px;color:#254736;background:#edf3ee;border-radius:9px;padding:10px 13px;font-size:.93rem}
 .card .rankLabel{color:#254736;font-weight:650;margin-bottom:7px;font-size:.88rem}
 @media(max-width:720px){#mainSearch #find{flex-basis:100%}#mainSearch #where{flex:1;min-width:0}#discover{flex:1;min-height:46px;padding:8px 10px}#aiHint{font-size:.8rem}.finder #where select{padding-left:30px}}
+
+#scanProgress{width:100%;height:8px;display:block;margin:10px 0 0;accent-color:#254736}
+#scanProgress[hidden]{display:none}

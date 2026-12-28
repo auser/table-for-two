@@ -9,7 +9,12 @@ const Live = (() => {
  async function request(url,signal,ms=12000){
    const timeout=AbortSignal.timeout(ms);
    const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.any([signal,timeout])});
-   if(!res.ok)throw Error(res.status===429?'Rate limit reached. Try again in a minute.':'Service returned '+res.status);
+   if(res.status===429){
+     const header=res.headers?.get('Retry-After');
+     const wait=header&&/^\d+$/.test(header)?Number(header)*1000:Date.parse(header)-Date.now();
+     throw Object.assign(Error('Rate limit reached.'),{retryAfter:Number.isFinite(wait)&&wait>0?Math.max(1000,wait):61000});
+   }
+   if(!res.ok)throw Error('Service returned '+res.status);
    return res;
  }
  async function cached(key,signal,load){
@@ -147,7 +152,7 @@ const Live = (() => {
  }
  async function read(url,signal){
    while(times[0]<=Date.now()-61000)times.shift();
-   if(times.length>=18)throw Error('Reader limit reached. Wait one minute before checking more.');
+   if(times.length>=18)throw Object.assign(Error('Reader limit reached.'),{retryAfter:Math.max(1000,times[0]+61000-Date.now())});
    times.push(Date.now());
    const res=await request('https://r.jina.ai/'+url,signal,19000);
    return (await res.text()).slice(0,220000);

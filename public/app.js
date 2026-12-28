@@ -31,7 +31,19 @@ function catalog(q=query()){
  if(!diners.length&&(q.avoid.length||q.cooked||q.foods.length))diners.push(Party.profile({name:'Search',avoid:q.avoid.join(', '),cooked:q.cooked},'temp'));
  const current=areaSearch?areaSearch.rows:[...state.custom,...places];
  for(const d of diners)d.filterKey=q.avoid.join('|');
- if(areaSearch)return current.map(p=>({...p,group:p.unread?{diners:[],items:[],leads:0,conflicts:0,unknown:1}:Party.compare(p,diners,q.foods)}));
+ if(areaSearch){
+   // A new menu should not re-evaluate every previous dish. Reset the
+   // per-search cache on any profile or filter change.
+   const key=JSON.stringify([diners,q]);
+   if(areaSearch.checks?.key!==key)areaSearch.checks={key,groups:new WeakMap()};
+   const groups=areaSearch.checks.groups;
+   return current.map(p=>{
+     if(p.unread)return {...p,group:{diners:[],items:[],leads:0,conflicts:0,unknown:1}};
+     if(!groups.has(p))groups.set(p,Party.compare(p,diners,q.foods));
+     const group=groups.get(p);
+     return {...p,group:{...group,diners:group.diners.map(d=>({...d}))}};
+   });
+ }
  const archive=Object.values(state.archive||{}).filter(p=>!current.some(x=>x.id===p.id)).map(p=>({...p,retired:true,fresh:false}));
  return current.concat(archive).map(p=>{
   return {...p,group:Party.compare(p,diners,q.foods)};
@@ -60,7 +72,7 @@ function updateFeed(){
 const isSaved=id=>state.saved.includes(id);
 function currentLog(p){
  const log=state.log[p.id]||{};
- if(log.scope===Party.scope(p))return log;
+ if(log.scope&&log.scope===Party.scope(p))return log;
  return {...log,ingredients:log.ingredients==='no'?'no':'',equipment:log.equipment==='no'?'no':'',prior:!!log.date};
 }
 const blocked=p=>['ingredients','equipment'].some(k=>currentLog(p)[k]==='no');
@@ -110,13 +122,13 @@ function render(){
  const badge=p.unread?(p.tried?'Unavailable':'Unchecked'):p.retired?'Archived':blocked(p)?'Cannot accommodate':g.conflicts?g.conflicts+' with conflicts':
   log.ingredients==='yes'&&log.equipment==='yes'?'Recheck on visit':g.diners.length?g.leads+'/'+g.diners.length+' with leads':'Call ahead';
  return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body">'+(p.rankLabel?'<div class="rankLabel">'+esc(p.rankLabel)+'</div>':'')+'<div class="meta"><b>'+esc(p.live?p.kind:types[p.cuisine])+'</b> · '+esc(p.live?p.city+' · '+p.km.toFixed(1)+' km':p.area?p.area+', SF':p.city)+'</div><h2>'+esc(p.name)+'</h2>'+(p.unread?'<p class="menuState">'+esc(p.dish)+' · View website</p>':groupCard(p))+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">'+(p.unread?'View place':'View menu')+'</button></div></div></article>';
- }).join('')||'<div class="empty"><h2>'+(task?'Checking restaurants…':saved?'No saved places here':'No matches yet')+'</h2><p>'+(task?'Menus will appear as they are read.':areaSearch?'Check more menus or adjust the filters. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>';
+ }).join('')||'<div class="empty"><h2>'+(task?'Checking restaurants…':saved?'No saved places here':'No matches yet')+'</h2><p>'+(task?'Menus will appear as they are read.':areaSearch?'Adjust the filters or try a wider radius. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>';
 }
 function reset(mode=false){leaveCity();for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}
 $('all').onclick=()=>reset();$('saved').onclick=()=>reset(true);
 $('showMore').onclick=()=>{visibleCount+=36;render()};
 $('area').onchange=render;$('search').oninput=()=>{clearDiscovery();render()};
-$('chips').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){category=Number(b.dataset.cat);render();$('chips').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
+$('chips').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){category=Number(b.dataset.cat);updateCuisine();$('chips').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
 function heart(id){const p=shown.find(x=>x.id===id);state.saved=isSaved(id)?state.saved.filter(v=>v!==id):[...state.saved,id];if(p)remember(p);persist();render()}
 $('grid').onclick=e=>{
  const save=e.target.closest('[data-save]');
@@ -164,8 +176,10 @@ function detail(p){
    const row=areaSearch.rows.find(x=>x.id===p.id);
    modal.close();
    if(row)runCity(async signal=>{
-     await batch(signal,row);
+     if(row.unread)await scanMenus(signal,row);
+     signal.throwIfAborted();
      if(!modal.open)detail(catalog().find(x=>x.id===row.id));
+     if(!areaSearch.paused)await scanMenus(signal);
    });
  };
  const update=()=>{$('fav').innerHTML=icon('heart',17,isSaved(p.id))+(isSaved(p.id)?'Saved':'Save');$('fav').setAttribute('aria-pressed',isSaved(p.id));$('another').disabled=!shown.some(x=>x.id!==p.id&&allowed(x)&&!blocked(x))};

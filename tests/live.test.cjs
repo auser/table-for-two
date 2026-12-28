@@ -95,3 +95,44 @@ test('unexplained codes cannot pass an exclusion filter or a group match',()=>{
  ]},[d],['salmon']);
  assert.equal(alternate.leads,0);
 });
+test('a rate-limited reader provides a retry delay instead of an unavailable menu',async t=>{
+ const before=global.fetch;
+ t.after(()=>{global.fetch=before});
+ global.fetch=async()=>({ok:false,status:429,headers:{get:()=> '7'}});
+ await assert.rejects(Live.check({url:'https://example.org/busy',id:'osmn81',point:'lat=37&lng=-122&km=5'},
+   new AbortController().signal),{retryAfter:7000});
+});
+
+test('a pending rate-limited site is retried, and changing the search drops late responses',async()=>{
+ const vm=require('node:vm'),fs=require('node:fs');
+ const nodes={},get=id=>nodes[id]??={};
+ const rows=Array.from({length:3},(_,i)=>({id:String(i),unread:true}));
+ const attempts=[],timers=[];
+ let now=1000,late;
+ const ctx={AbortController,$:get,category:-1,query:()=>({}),Date:{now:()=>now},
+   setTimeout:(fn,ms)=>{timers.push({fn,ms})},clearTimeout(){},
+   isSaved:()=>false,state:{log:{}},remember(){},render(){},persist(){},
+   Live:{prioritize:items=>items.filter(p=>p.unread),check:async p=>{
+     attempts.push(p.id);
+     if(attempts.length===1)throw Object.assign(Error('Rate limit'),{retryAfter:5000});
+     if(attempts.length===4)return new Promise(resolve=>late=resolve);
+     return [{dish:'Chicken',evidence:'chicken with rice'}];
+   }},rows};
+ vm.createContext(ctx);
+ vm.runInContext(fs.readFileSync('public/city.js','utf8'),ctx);
+ const scan=vm.runInContext("areaSearch={rows,city:{label:'Mountain View'},km:5};runCity(scanMenus)",ctx);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(attempts,['0','1','2']);
+ assert.equal(rows[0].tried,undefined);
+ assert.equal(timers[0].ms,5000);
+ assert.match(get('liveStatus').textContent,/Retrying automatically/);
+ now+=5000;timers[0].fn();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(attempts,['0','1','2','0']);
+ ctx.clearDiscovery();
+ late([{dish:'Late result'}]);
+ await scan;
+ assert.equal(rows[0].tried,undefined);
+ assert.equal(rows[0].dish,undefined);
+ assert.equal(get('liveStatus').textContent,'');
+});

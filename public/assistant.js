@@ -61,9 +61,18 @@ const MenuAssistant=(()=>{
    }
    return rows.slice(0,limit);
  }
- function shortlist(places,q,party,search){
+ function shortlist(places,q,party,search,cache){
    // Prefer the widest choice for the diner with the fewest options.
-   return choices(places,q,false,party,search,Infinity).sort((a,b)=>
+   const rows=[];
+   for(const p of places){
+     const key=p.group.items;
+     if(!cache?.has(key)){
+       const [match]=choices([p],q,false,party,search);
+       if(cache)cache.set(key,match||null);
+       if(match)rows.push(match);
+     }else if(cache.get(key))rows.push({...cache.get(key),p});
+   }
+   return rows.sort((a,b)=>
      b.minimum-a.minimum||b.total-a.total||(a.p.km??Infinity)-(b.p.km??Infinity));
  }
  function packet(rows,request,job){

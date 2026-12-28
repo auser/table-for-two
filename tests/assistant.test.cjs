@@ -86,12 +86,13 @@ test('group requests parse the city and intent without accidental menu keywords'
 });
 test('the main search discovers menus, screens each guest and applies only a current local model choice',async()=>{
  const vm=require('node:vm'),fs=require('node:fs');
- const nodes={},urls=[],jobs=[];
+ const nodes={},urls=[],jobs=[],waits=[];
  const get=id=>nodes[id]??={value:'',setAttribute(){},removeAttribute(){}};
  get('radius').value='5';
  const data={people:[a,b],log:{},saved:[]};
  const menus=['','### Salmon roll\nsalmon with rice\n### Avocado roll\navocado with rice',
    '### Cucumber maki\ncucumber and rice\n### Chicken roll\nchicken with rice','### Chicken roll\nchicken with butter'];
+ menus[13]='### Chicken roll\nChicken with rice\n### Cucumber maki\nCucumber and rice\n### Tofu roll\nTofu and rice';
  class Worker{
    postMessage(packet){
      if(packet.kind==='init')this.onmessage({data:{kind:'ready'}});
@@ -100,7 +101,9 @@ test('the main search discovers menus, screens each guest and applies only a cur
    terminate(){}
  }
  const app={document:{getElementById:get},localStorage:{getItem:k=>k.endsWith('webllm')?'on':JSON.stringify(data),setItem(){}},
-   navigator:{gpu:{}},Worker,URL,URLSearchParams,AbortController,AbortSignal,structuredClone,setTimeout,clearTimeout,
+   navigator:{gpu:{}},Worker,URL,URLSearchParams,AbortController,AbortSignal,structuredClone,
+   setTimeout:(fn,ms)=>{const timer={fn,ms};waits.push(timer);return timer},
+   clearTimeout:timer=>{if(timer)timer.canceled=true},
    fetch:async url=>{
      if(url==='./catalog.json')return {ok:true,json:async()=>({places:[place]})};
      urls.push(String(url));
@@ -120,7 +123,11 @@ test('the main search discovers menus, screens each guest and applies only a cur
  assert.equal(urls.length,0);
  get('mainSearch').onsubmit({preventDefault(){}});
  await tick();
- assert.equal(urls.length,13);
+ assert.equal(urls.length,7);
+ assert.equal(get('stopCity').textContent,'Pause search');
+ assert.equal(get('scanProgress').value,6);
+ assert.equal(get('scanProgress').max,13);
+ assert.equal(get('moreCity').hidden,true);
  assert.match(urls[0],/lat=37.38605/);
  assert.doesNotMatch(urls.join(' '),/Private|diner|sushi|fish|avocado|dairy|everyone/i);
  assert.equal(jobs.length,1);
@@ -132,8 +139,24 @@ test('the main search discovers menus, screens each guest and applies only a cur
  assert.equal(first(),'osmn1');
  assert.match(get('grid').innerHTML,/AI pick/);
  assert.doesNotMatch(get('grid').innerHTML,/Example 3</);
- get('mainSearch').onsubmit({preventDefault(){}});
+ get('stopCity').onclick();
+ assert.equal(get('moreCity').textContent,'Resume search');
+ assert(waits.find(t=>t.ms===1500).canceled);
+ assert.equal(first(),'osmn1');
+ get('moreCity').onclick();
  await tick();
+ assert.equal(urls.length,13);
+ assert.equal(jobs.length,1,'unchanged shortlist reuses the AI choice');
+ waits.find(t=>t.ms===1500&&!t.canceled).fn();
+ await tick();
+ assert.equal(urls.length,14);
+ assert.equal(new Set(urls).size,14);
+ assert.equal(first(),'osmn13','late menu moves to first in rules ranking');
+ assert.equal(jobs.length,2);
+ assert.equal(jobs[1].packet.candidates.length,3);
+ assert.equal(get('scanProgress').value,13);
+ assert.match(get('liveStatus').textContent,/Search complete/);
+ assert(get('moreCity').hidden&&get('stopCity').hidden);
  get('search').value='Thai in Santa Clara';
  get('search').oninput();
  jobs[1].answer(0);
