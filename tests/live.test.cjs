@@ -44,3 +44,28 @@ test('live location lookup and scan never send dietary filters or diner names',a
  assert.equal(urls.length,3);
 });
 
+test('retain wrapped ingredients and flag dishes with only a price',()=>{
+ const items=Live.extract('Salmon bento\n$18.50\nSalmon over a bed of rice,\nsashimi and seaweed\nsalad, sesame & wasabi\nChicken ramen\n$12.50\nPork broth with scallions\nTuna roll $9.95','https://example.org/menu');
+ assert.equal(items.length,3);
+ assert.match(items[0].evidence,/sesame/);
+ assert.doesNotMatch(items[0].evidence,/pork/i);
+ assert(party.check(items[0],party.profile({allergies:'sesame'},'a')).conflict.length);
+ assert(items[2].uncertain);
+ assert.equal(items[2].dish,'Tuna roll');
+});
+test('descriptions beginning with Our are still checked',()=>{
+ const [item]=Live.extract('### chicken\nOur classic chicken with buttery sauce.','https://example.org/menu');
+ assert(party.check(item,party.profile({avoid:'Lactose'},'a')).conflict.length);
+});
+test('Bay Area shortcuts prefer California and accept accents and abbreviations',()=>{
+ const vm=require('node:vm'),fs=require('node:fs');
+ const ctx={DinnerSearch:query};
+ vm.createContext(ctx);
+ vm.runInContext(fs.readFileSync('public/city.js','utf8'),ctx);
+ for(const name of ['Mountain View','San José','Santa Clara, CA','San Mateo','SF']){
+   const point=ctx.bayCenter(name);
+   assert(point.lat>37&&point.lat<38&&point.lng < -121);
+   assert.match(point.label,/California$/);
+ }
+ assert(!ctx.bayCenter('Santa Clara, Cuba'));
+});

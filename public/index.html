@@ -16,11 +16,12 @@
 <section class="finder" aria-label="Live city search">
 <form id="cityForm">
 <label for="cityQuery">Discover restaurants</label>
-<input id="cityQuery" placeholder="Any city, e.g. Seattle" maxlength="85" required autocomplete="off">
+<input id="cityQuery" placeholder="Search a city, e.g. Mountain View" maxlength="85" required autocomplete="off">
 <select id="radius" aria-label="Distance from city center"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="20">20 km</option></select>
 <button class="primary" id="lookup">Search city</button>
 </form>
-<div class="small muted">Searches OpenStreetMap near the city center and checks six websites at a time. City lookup by <a href="https://open-meteo.com/">Open-Meteo</a> and GeoNames. Menu lookup uses Vercel with Jina Reader as a fallback. Dietary filters stay here.</div>
+<div class="nearbyRow" id="quickCities" aria-label="Bay Area live searches"><strong>Bay Area</strong></div>
+<details class="small muted"><summary>How live search works</summary>Searches OpenStreetMap near the city center and checks six websites at a time. City lookup by <a href="https://open-meteo.com/">Open-Meteo</a> and GeoNames. Menu lookup uses Vercel with Jina Reader as a fallback. Dietary filters stay here.</details>
 <div class="cityBar"><select hidden aria-label="Choose city" id="cityOptions"></select><span id="liveStatus" role="status"></span>
 <button hidden id="stopCity" class="outline">Stop</button><button hidden id="moreCity" class="primary">Check more</button><button hidden id="returnHome" class="outline">Back to Bay Area</button></div>
 </section>

@@ -4,7 +4,7 @@ const analyzeDish = typeof module!=="undefined" ? require("./analyze.js") : anal
 const Party = (() => {
   const groups = {
     dairy: 'milk|buttery|butter|buttermilk|cream|ghee|cheesy|cheese|yogurt|yoghurt|whey|casein|caseinate|lactose|parmesan|mozzarella|paneer|dairy|curd|milkfat|creamy',
-    eggs: 'eggs?|mayo|mayonnaise|aioli|meringue|custard|albumen|omelette|omelet',
+    eggs: 'eggs?|mayo|mayonnaise|aioli|meringue|custard|albumen|omelette|omelet|tamago',
     peanuts: 'peanuts?|groundnuts?|arachis',
     'tree nuts': 'tree nuts?|almonds?|walnuts?|cashews?|pecans?|pistachios?|hazelnuts?|macadamias?|brazil nuts?|pine nuts?|praline|marzipan',
     soy: 'soy|soya|soybeans?|tofu|miso|tempeh|edamame|shoyu|tamari|bean curd',
@@ -13,7 +13,7 @@ const Party = (() => {
     shellfish: 'shellfish|shrimps?|prawns?|crabs?|lobsters?|clams?|mussels?|oysters?|scallops?|squid|calamari|octopus|crawfish|crayfish|krill',
     wheat: 'wheat|flour|spelt|semolina|bulgur|durum|farro|seitan|couscous|udon|panko|bread(ed)?|tempura|wonton|ramen',
     gluten: 'gluten|barley|rye|malt|beer',
-    meat: 'meat|pork|beef|chicken|veal|bacon|duck|lamb|steak|ham|turkey|brisket|chorizo|sausage|lard|gelatin|prosciutto|poultry|pepperoni|salami',
+    meat: 'meat|pork|beef|chicken|veal|bacon|duck|lamb|steak|ham|chashu|tonkotsu|turkey|brisket|chorizo|sausage|lard|gelatin|prosciutto|poultry|pepperoni|salami',
     raw: 'raw|sashimi|nigiri|tartare|poke|ceviche|carpaccio'
   };
   groups.onion='onions?|shallots?|scallions?';
@@ -95,7 +95,7 @@ const Party = (() => {
         !(x==='sake'&&approved.includes('salmon'))&&!approved.includes(x));
       if(unknown.length)questions.push('Confirm all components');
     }
-    if(item.uncertain)questions.push('Check menu wording and translation');
+    if(item.uncertain)questions.push('Check incomplete or unfamiliar menu text');
     if(!item.evidence?.trim())questions.push('No menu description');
     if(limited&&item.type==='other'&&!Object.values(person.foods).flatMap(split).map(normalize).includes(normalize(item.dish)))
       questions.push('Confirm all components');

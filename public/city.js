@@ -1,4 +1,19 @@
 // One active search. New requests and navigation invalidate older results.
+// Resolved with Open-Meteo / GeoNames. Bypass ambiguous overseas names.
+const bayCenters=[
+ ['San Francisco',37.77493,-122.41942],
+ ['San Mateo',37.56299,-122.32553],
+ ['Mountain View',37.38605,-122.08385],
+ ['Santa Clara',37.35411,-121.95524],
+ ['San Jose',37.33939,-121.89496]
+].map(([name,lat,lng])=>({name,lat,lng,label:name+', California'}));
+function bayCenter(name){
+ const key=DinnerSearch.norm(name).replace(/ (ca|california)$/,'');
+ return bayCenters.find(c=>DinnerSearch.norm(c.name)===({sf:'san francisco',sj:'san jose','mt view':'mountain view'}[key]||key));
+}
+function shortcuts(){
+ $('quickCities').innerHTML='<strong>Bay Area</strong>'+bayCenters.map((c,i)=>'<button data-center="'+i+'" aria-label="Search '+c.name+'" aria-pressed="'+(areaSearch?.city===c)+'">'+c.name+'</button>').join('');
+}
 let areaSearch=null,task=null,locations=[];
 function cityStatus(message){$('liveStatus').textContent=message}
 function busy(running){
@@ -13,7 +28,7 @@ function stopCity(){
  busy(false);
 }
 function leaveCity(){
- stopCity();areaSearch=null;
+ stopCity();areaSearch=null;shortcuts();
  $('cityOptions').hidden=$('moreCity').hidden=$('returnHome').hidden=true;
  $('where').hidden=false;
  cityStatus('');
@@ -70,18 +85,36 @@ async function selectLocation(city,signal){
  cityStatus('Finding restaurants near '+city.label+'…');
  const rows=await Live.nearby(city,km,signal);
  signal.throwIfAborted();
- saved=false;visibleCount=36;areaSearch={rows,city,km};
+ const oldCities=[...new Set([...(areaSearch?[areaSearch.city.name]:[]),...places.map(p=>p.city),...bayCenters.map(c=>c.name),'South Bay','Peninsula'])];
+ let words=$('search').value;
+ for(const previous of oldCities.sort((a,b)=>b.length-a.length)){
+   if(!previous||DinnerSearch.norm(previous)===DinnerSearch.norm(city.name))continue;
+   const i=words.toLowerCase().indexOf(previous.toLowerCase());
+   if(i!==-1&&(!i||words[i-1]===' ')&&(!words[i+previous.length]||words[i+previous.length]===' ')){
+     words=words.slice(0,i)+' '+words.slice(i+previous.length);
+   }
+ }
+ $('search').value=words.trim().replace(/ (in|near|around)$/i,'');
+ saved=false;visibleCount=36;areaSearch={rows,city,km};shortcuts();
  $('area').value='';$('where').hidden=true;$('returnHome').hidden=false;
  render();
  await batch(signal);
 }
 function initCity(){
+ shortcuts();
+ $('quickCities').onclick=e=>{
+   const button=e.target.closest('[data-center]');if(!button)return;
+   $('cityQuery').value=bayCenters[+button.dataset.center].name;
+   $('cityForm').requestSubmit();
+ };
  $('cityForm').onsubmit=e=>{
    e.preventDefault();
    const name=$('cityQuery').value.trim();
    if(!name)return;
    runCity(async signal=>{
      $('cityOptions').hidden=true;
+     const local=bayCenter(name);
+     if(local)return selectLocation(local,signal);
      cityStatus('Looking up '+name+'…');
      const found=await Live.cities(name,signal);
      signal.throwIfAborted();
@@ -93,6 +126,11 @@ function initCity(){
    });
  };
  $('cityOptions').onchange=()=>runCity(signal=>selectLocation(locations[+$('cityOptions').value],signal));
+ $('search').onkeydown=e=>{
+   if(e.key==='Enter'&&areaSearch&&!task&&nextRows().length){
+     e.preventDefault();runCity(signal=>batch(signal));
+   }
+ };
  $('moreCity').onclick=()=>runCity(signal=>batch(signal));
  $('returnHome').onclick=()=>reset();
  $('stopCity').onclick=()=>{stopCity();progress();cityStatus('Stopped. '+(areaSearch?$('liveStatus').textContent:''))};

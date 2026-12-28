@@ -76,6 +76,7 @@ function editDiner(index=-1,initial){
 }
 function groupCard(p){
  const g=p.group;
+ if(p.live&&p.uncertain&&!g.diners.length)return '<p>'+esc(p.dish)+'</p><p class="small findings">Limited description · Check the menu</p>';
  if(!g.diners.length)return '<p>Ask for '+esc(p.dish)+'</p><p class="small findings">'+g.items.length+' menu '+(g.items.length===1?'lead':'leads')+' · Verify ingredients</p>';
  const rows=g.diners.slice(0,3).map(({person,best})=>
   '<div class="pair lvl'+best.level+'"><b>'+shortName(person)+'</b><span>'+esc(best.level===2?'Conflict · '+best.conflict.join(', '):best.level===1?'Check · '+best.questions.join(', '):best.item.dish)+'</span></div>').join('');
