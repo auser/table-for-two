@@ -76,7 +76,7 @@ function render(){
  $('grid').innerHTML=shown.map(p=>{
  const fav=isSaved(p.id),log=state.log[p.id],flag=blocked(p)||!allowed(p);
  const badge=p.retired?'Archived':p.review.dairy?'Dairy mentioned':blocked(p)?'Cannot accommodate':!allowed(p)?'Filtered out':log?.ingredients==='yes'&&log?.equipment==='yes'?'Recheck on visit':log?.ingredients==='yes'?'Check equipment':p.type==='pho'?'Check broth':p.type==='thai'?'Custom order':'Call ahead';
- return '<article class="card">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body"><div class="meta"><b>'+types[p.cuisine]+'</b> · '+esc(p.area?p.area+', SF':p.city)+'</div><h2>'+esc(p.name)+'</h2><p>'+'Ask for '+esc(p.dish)+'</p><p class="small findings">'+esc(p.review.dairy?'Check dairy before ordering':p.flags.length?'Review · '+p.flags.slice(0,4).join(', '):p.review.hits.length?'Listed · '+p.review.hits.join(', '):'Full ingredients unknown')+'</p><div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View order for '+esc(p.name)+'">View order</button></div></div></article>';
+ return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body"><div class="meta"><b>'+types[p.cuisine]+'</b> · '+esc(p.area?p.area+', SF':p.city)+'</div><h2>'+esc(p.name)+'</h2><p>'+'Ask for '+esc(p.dish)+'</p><p class="small findings">'+esc(p.review.dairy?'Check dairy before ordering':p.flags.length?'Review · '+p.flags.slice(0,4).join(', '):p.review.hits.length?'Listed · '+p.review.hits.join(', '):'Full ingredients unknown')+'</p><div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View order for '+esc(p.name)+'">View order</button></div></div></article>';
  }).join('')||'<div class="empty"><h2>'+(saved?'No saved places here':'No matches yet')+'</h2><p>Try another area, clear your filters or add a restaurant.</p><button class="outline" id="reset">Explore all</button></div>';
 }
 function reset(mode=false){for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}
@@ -84,7 +84,15 @@ $('all').onclick=()=>reset();$('saved').onclick=()=>reset(true);
 $('area').onchange=render;$('search').oninput=render;
 $('chips').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){category=Number(b.dataset.cat);render();$('chips').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
 function heart(id){const p=catalog().find(x=>x.id===id);state.saved=isSaved(id)?state.saved.filter(v=>v!==id):[...state.saved,id];if(p)remember(p);persist();render()}
-$('grid').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.save)heart(b.dataset.save);else if(b.dataset.id)detail(catalog().find(p=>p.id===b.dataset.id));else reset()};
+$('grid').onclick=e=>{
+ const save=e.target.closest('[data-save]');
+ if(save){heart(save.dataset.save);return}
+ const card=e.target.closest('[data-place]');
+ if(card){
+  const place=catalog().find(p=>p.id===card.dataset.place);
+  if(place)detail(place);
+ }else if(e.target.closest('#reset'))reset();
+};
 $('pick').onclick=()=>{let list=shown.filter(p=>allowed(p)&&!blocked(p));if(list.length>1)list=list.filter(p=>p.id!==previous);if(list.length)detail(list[Math.floor(Math.random()*list.length)])};
 function show(html){
  $('inside').innerHTML=html+'<div role="status" id="feedback"></div>';
