@@ -51,13 +51,15 @@ const openAssistant=(()=>{
    if(!rows.length||key(rows)!==key(fresh)){
      clearResults();status.textContent='The results changed. Compare again to use the latest menus.';return;
    }
+   const likely=MenuAssistant.fallback(rows[index]);
+   if(topic==='broth'||(likely==='broth'&&topic==='sauces'))topic=likely;
    const ordered=[index,...rows.map((_,i)=>i).filter(i=>i!==index)];
    const content=ordered.map((i,rank)=>{
      const {p,orders}=rows[i];
      const dishes=orders.map(({name,item})=>'<p>'+(name?esc(name)+' · ':'')+'<b>'+esc(item.dish)+'</b></p>'+
        '<p class="small muted evidence">'+esc(item.evidence)+'</p>').join('');
      return '<section class="box '+(rank?'':'topChoice')+'">'+
-       (!rank?'<div class="over">'+(ai?'AI pick to ask about':'First rules-based option')+'</div>':'')+
+       (!rank?'<div class="over">'+(ai?(rows.length===1?'One option to ask about':'AI pick to ask about'):'First rules-based option')+'</div>':'')+
        '<h3>'+esc(p.name)+'</h3>'+dishes+
        (!rank?'<p><b>Ask the kitchen</b></p><p>'+esc(MenuAssistant.topics[topic])+'</p>':'')+
        (!single?'<button class="outline" data-result="'+i+'">View menu and checks</button>':'')+'</section>';
@@ -95,7 +97,8 @@ const openAssistant=(()=>{
        else if(data.kind==='failed')fail(data.stage==='load'?'Model unavailable. Check storage, connection and WebGPU.':'The model could not complete the comparison.');
        else if(MenuAssistant.accept(data,rows,job)){
          clearTimeout(timer);pending=null;
-         stateAI('ready','AI selected a dish or group order and a kitchen question. Compared '+rows.length+' options. Confirm its fit before ordering.');
+         stateAI('ready',rows.length===1?'One option passed the rules. AI helped select a kitchen question.':
+           'AI compared '+rows.length+' options on this device. Confirm the suggested order with the kitchen.');
          display(data.index,data.topic,true);
        }else fail('The model response could not be verified.');
      };
@@ -107,11 +110,11 @@ const openAssistant=(()=>{
    clearResults();
    rows=candidates();
    if(!rows.length){
-     status.textContent='No option passed all checks. Review the menu details and contact the kitchen. No AI recommendation was made.';
+     status.textContent='No option matched the request and dietary checks. Try a broader preference or ask the kitchen. No AI recommendation was made.';
      return;
    }
    if(!useAI||!hasGPU){
-     baseline('Rules only. Descriptive preferences are not ranked.');return;
+     baseline('Rules only. Basic temperature and soup preferences can narrow the list.');return;
    }
    pending=MenuAssistant.packet(rows,field.value.trim()||'Simple preparation with clearly described ingredients',++job);
    if(phase==='ready')rank();else start();

@@ -55,3 +55,20 @@ test('standalone worker has a pinned model and no cloud API or unrestricted fetc
  assert.equal(manifest.match(/params_shard/g).length,8);
  assert(manifest.includes(worker.match(/version = '([0-9a-f]+)'/)[1]));
 });
+test('warm and broth preferences can surface a later restaurant while keeping all exclusions',()=>{
+ const build=(dish,evidence)=> {
+   const p={...place,dish,evidence,type:'other',options:[]};
+   return {...p,group:party.compare(p,[])};
+ };
+ const cold=build('Salmon sashimi','Fresh raw salmon');
+ const soup=build('Chicken noodle soup','Steaming bowl of chicken broth');
+ const dairy=build('Warm soup','Made with butter');
+ const options=[...Array(7).fill(cold),dairy,soup];
+ const compare=text=>assistant.choices(options,search.parse(text),false,party,search).map(r=>r.p);
+ assert.deepEqual(compare('warm and comforting without dairy'),[soup]);
+ assert.deepEqual(compare('broth without dairy'),[soup]);
+ assert.deepEqual(compare('chilled'),Array(6).fill(cold));
+ assert.equal(assistant.choices([cold,dairy],search.parse('something warm without dairy'),false,party,search).length,0);
+ assert.equal(assistant.fallback({orders:[{item:build('Chicken phở','Chicken with noodles')}]}),'broth');
+ assert.equal(assistant.fallback({orders:[{item:cold}]}),'preparation');
+});

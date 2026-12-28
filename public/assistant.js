@@ -11,8 +11,28 @@ const MenuAssistant=(()=>{
    cooking:'Can you confirm the cooking method and whether all components can be cooked through?',
    sides:'What comes with this dish, including toppings, garnishes, condiments and sides?'
  };
+ // Prioritize explicit preparation cues across the whole result set before
+ // truncating to six. This is a preference, never a dietary check.
+ const soups=/\b(broth|soup|pho|ramen|stew|consomme)\b/;
+ function preference(q,search){
+   const words=q.text.join(' ');
+   if(/\b(not|avoid|without|no)\b/.test(words))return null;
+   const hot=/\b(warm|steaming|warming)\b/.test(words);
+   const cold=/\b(cold|chilled)\b/.test(words);
+   if(hot&&cold)return null;
+   const liquid=/\b(broth|soup|soupy)\b/.test(words);
+   if(!hot&&!cold&&!liquid)return null;
+   return item=>{
+     const text=search.norm(item.dish+' '+item.evidence);
+     const chilled=/\b(chilled|cold|sashimi|raw|iced)\b/.test(text);
+     if(cold)return Number(chilled);
+     if(chilled)return 0;
+     if(soups.test(text))return 2;
+     return Number(!liquid&&/\b(steamed|grilled|roasted|warm|hot|steaming|fried|baked)\b/.test(text));
+   };
+ }
  function choices(places,q,one,party,search) {
-   const rows=[];
+   const rows=[],score=preference(q,search);
    for(const p of places){
      if(p.unread||p.retired||p.group.conflicts||p.group.unknown)continue;
      if(!search.matches(p,{...q,text:[]}))continue;
@@ -26,15 +46,20 @@ const MenuAssistant=(()=>{
        items:choices.filter(x=>x.level===0&&party.check(x.item,guest).level===0&&
          search.hasFoods(x.item,q.foods)).map(x=>x.item)
      }));
+     if(score)for(const d of valid)d.items=d.items.filter(score).sort((a,b)=>score(b)-score(a));
      if(valid.some(d=>!d.items.length))continue;
      const variants=one?Math.min(6,Math.max(...valid.map(d=>d.items.length))):1;
      for(let j=0;j<variants;j++){
        const orders=valid.map(d=>({name:d.name,item:d.items[j]||d.items[0]}));
        rows.push({p,orders});
      }
-     if(rows.length>=6)break;
+     if(!score&&rows.length>=6)break;
    }
-   return rows;
+   if(score){
+     const fit=row=>Math.min(...row.orders.map(o=>score(o.item)));
+     rows.sort((a,b)=>fit(b)-fit(a));
+   }
+   return rows.slice(0,6);
  }
  function packet(rows,request,job){
    const clean=s=>String(s).replace(/[<>{}|\u0000-\u001f]/g,' ').slice(0,175);
@@ -48,7 +73,7 @@ const MenuAssistant=(()=>{
  }
  function fallback(row){
    const s=row.orders.map(o=>o.item.dish+' '+o.item.evidence).join(' ');
-   if(/broth|soup|ph[oở]|ramen/i.test(s))return 'broth';
+   if(soups.test(s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))return 'broth';
    if(/fried|tempura|crispy/i.test(s))return 'oil';
    if(/sauce|teriyaki|dressing|glaze/i.test(s))return 'sauces';
    if(/grill|steak|chicken/i.test(s))return 'marinade';
