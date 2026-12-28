@@ -2,10 +2,12 @@
 const openAssistant=(()=>{
  const dialog=$('assistant'), field=$('requestAI'), status=$('aiStatus'),run=$('runAI');
  const hasGPU=typeof navigator!=='undefined'&&!!navigator.gpu&&typeof Worker!=='undefined';
+ let main=null;
  let single=null,worker=null,phase='off',job=0,timer=null,rows=[],pending=null;
 
  function stateAI(next,message){
    phase=next;status.textContent=message;
+   if(main&&message)main.status(message);
    const busy=next==='loading'||next==='ranking';
    run.disabled=busy||!hasGPU;
    run.textContent=next==='loading'?'Loading model…':next==='ranking'?'Comparing…':
@@ -23,7 +25,14 @@ const openAssistant=(()=>{
  function clearResults(){
    $('answers').innerHTML='';$('appliedAI').textContent='';rows=[];
  }
+ function cancelMain(){
+   if(!main)return;
+   const listener=main;main=null;
+   shutdown('');rows=[];
+   listener.cancel();
+ }
  function open(p=null){
+   cancelMain();
    single=p;
    clearResults();
    field.value='';
@@ -71,6 +80,10 @@ const openAssistant=(()=>{
    status.textContent=reason;
  }
  function fail(reason){
+   if(main){
+     const listener=main;main=null;
+     shutdown('');rows=[];listener.fail(reason);return;
+   }
    shutdown(reason);
    baseline(reason+' Showing the rules-based comparison.');
  }
@@ -91,12 +104,20 @@ const openAssistant=(()=>{
      worker.onmessage=({data})=>{
        if(worker!==instance)return;
        if(data.kind==='progress'){
-         if(Number.isFinite(data.fraction))$('modelProgress').value=data.fraction;
+         if(Number.isFinite(data.fraction)){
+           $('modelProgress').value=data.fraction;
+           main?.status('Loading AI on this device · '+Math.round(data.fraction*100)+'%');
+         }
        }else if(data.kind==='ready')rank();
        else if(data.kind==='unsupported')fail('No compatible WebGPU adapter was found.');
        else if(data.kind==='failed')fail(data.stage==='load'?'Model unavailable. Check storage, connection and WebGPU.':'The model could not complete the comparison.');
        else if(MenuAssistant.accept(data,rows,job)){
          clearTimeout(timer);pending=null;
+         if(main){
+           const listener=main;main=null;rows=[];
+           stateAI('ready','AI is ready on this device.');
+           listener.done(data);return;
+         }
          stateAI('ready',rows.length===1?'One option passed the rules. AI helped select a kitchen question.':
            'AI compared '+rows.length+' options on this device. Confirm the suggested order with the kitchen.');
          display(data.index,data.topic,true);
@@ -104,6 +125,10 @@ const openAssistant=(()=>{
      };
      worker.postMessage({kind:'init'});
    }catch{fail('Web workers are unavailable.')}
+ }
+ function runModel(request){
+   pending=MenuAssistant.packet(rows,request||'Simple preparation with clearly described ingredients',++job);
+   if(phase==='ready')rank();else start();
  }
  function compare(useAI){
    if(phase==='loading'||phase==='ranking')shutdown('');
@@ -116,8 +141,7 @@ const openAssistant=(()=>{
    if(!useAI||!hasGPU){
      baseline('Rules only. Basic temperature and soup preferences can narrow the list.');return;
    }
-   pending=MenuAssistant.packet(rows,field.value.trim()||'Simple preparation with clearly described ingredients',++job);
-   if(phase==='ready')rank();else start();
+   runModel(field.value.trim());
  }
  $('assistantOpen').onclick=()=>open();
  $('assistantClose').onclick=()=>dialog.close();
@@ -126,9 +150,9 @@ const openAssistant=(()=>{
    field.value='';single=null;clearResults();
  };
  field.oninput=()=>{clearResults();status.textContent=hasGPU?'':'WebGPU is unavailable. Compare with rules instead.'};
- run.onclick=()=>compare(true);
+ run.onclick=()=>{setOptIn(true);compare(true)};
  $('rulesOnly').onclick=()=>compare(false);
- $('turnOff').onclick=()=>{shutdown('Model unloaded. Dietary checks remain active.');clearResults()};
+ $('turnOff').onclick=()=>{setOptIn(false);shutdown('Model unloaded. Dietary checks remain active.');clearResults()};
  $('answers').onclick=e=>{
    const b=e.target.closest('[data-result]');
    if(!b)return;
@@ -136,7 +160,7 @@ const openAssistant=(()=>{
    if(p){dialog.close();detail(p)}
  };
  $('clearModel').onclick=async()=>{
-   shutdown('Removing cached model files…');clearResults();
+   setOptIn(false);shutdown('Removing cached model files…');clearResults();
    const prefix=new URL('./ai-runtime/',location.href).href;
    try{
      for(const name of await caches.keys()){
@@ -146,6 +170,28 @@ const openAssistant=(()=>{
      }
      status.textContent='WebLLM model cache cleared. Saved diners and notes are unchanged.';
    }catch{status.textContent='Unable to clear the model cache in this browser.'}
+ };
+ function setOptIn(enabled){
+   $('useAI').checked=enabled;
+   try{localStorage.setItem('table-for-two.webllm',enabled?'on':'off')}catch{}
+   if(!enabled&&discovery){discovery.model=null;render()}
+ }
+ $('useAI').disabled=!hasGPU;
+ if(!hasGPU)$('aiHint').textContent='WebGPU unavailable · Profile checks and ranking still work.';
+ try{$('useAI').checked=hasGPU&&localStorage.getItem('table-for-two.webllm')==='on'}catch{}
+ $('useAI').onchange=()=>{
+   const enabled=$('useAI').checked;
+   cancelMain();
+   if(!enabled)shutdown('');
+   setOptIn(enabled);
+   if(discovery){discovery.model=null;render()}
+ };
+ open.cancelMain=cancelMain;
+ open.rankMain=(list,request,listener)=>{
+   if(dialog.open||!hasGPU){listener.cancel();return}
+   cancelMain();
+   main=listener;rows=list;
+   runModel(request);
  };
  return open;
 })();

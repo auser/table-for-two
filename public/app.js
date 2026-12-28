@@ -66,40 +66,41 @@ function currentLog(p){
 const blocked=p=>['ingredients','equipment'].some(k=>currentLog(p)[k]==='no');
 const allowed=p=>!p.unread&&(p.group.leads>0||(!p.uncertain&&!Party.codes(p).length))&&!p.retired&&!p.group.conflicts&&!p.group.unknown;
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-$('prefs').innerHTML=icon('sliders')+'Diners';
+
 $('add').innerHTML=icon('plus')+'New place';
 $('pick').innerHTML=icon('dice')+'Pick a place';
 $('close').innerHTML=icon('close');
 $('where').innerHTML=icon('pin')+'<select aria-label="Area" id="area"></select>'+icon('down',16);
-$('find').innerHTML=icon('search')+'<input type="search" placeholder="Try “sushi in Mountain View without shellfish”" aria-label="Search dishes, cities and restrictions" id="search">';
+$('find').innerHTML=icon('search')+'<input type="search" maxlength="175" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Try “sushi in Mountain View without shellfish”" aria-label="Search dishes, cities and restrictions" id="search">';
 function render(){
  updateFeed();
  const city=$('area').value;
  const q=query();
  const entries=catalog(q);
- const notes=[...q.labels,...q.text.map(x=>'Keyword · '+x)];
+ const notes=[...q.labels,...q.text.map(x=>(discovery?'Preference · ':'Keyword · ')+x)];
  if(q.unsupported.length)notes.push('Not checked · '+q.unsupported.join(', '));
- if(q.group&&!activeDiners().length)notes.push('Add diners to compare a group');
+ if(q.group&&!activeDiners().length)notes.push('Select profiles in Diners to check everyone');
  if(q.avoid.length||q.cooked)notes.push('Applied to everyone for this search');
- $('understood').textContent=notes.length?notes.join('  /  '):areaSearch?'Filter these results in plain English. Try “sushi without dairy”. Use Check more to read further menus.':'Search in plain English · Try “Thai in Santa Clara” or “chicken in San José”.';
+ $('understood').textContent=notes.length?notes.join('  /  '):'Type to filter. Include a city and press Enter to find new restaurants for your table.';
  const cities=[...new Set(entries.map(p=>p.city))].filter(x=>x!=='San Francisco').sort();
- $('search').placeholder=areaSearch?'Filter by restaurant, cuisine, dish or restriction':'Try “sushi in Mountain View without shellfish”';
+ $('search').placeholder='Find sushi in Mountain View that works for everyone';
  $('area').innerHTML=opts([['','All areas'],['San Francisco','San Francisco'],['pen','Peninsula'],['south','South Bay'],...cities.map(c=>[c,c])],city);
  $('all').setAttribute('aria-pressed',!saved);$('saved').setAttribute('aria-pressed',saved);
  $('num').textContent=state.saved.length;
  $('title').textContent=saved?'Saved places':areaSearch?'Near '+areaSearch.city.name:'Where should we eat?';
- $('intro').textContent=saved?'Your shortlist, with the latest kitchen notes on this device.':'Compare menus for everyone at your table.';
+
  $('chips').innerHTML=['All',...types].map((t,i)=>'<button class="chip" data-cat="'+(i-1)+'" aria-pressed="'+(category===i-1)+'">'+t+'</button>').join('');
  const a=$('area').value;
  shown=entries.filter(p=>(!saved||isSaved(p.id))&&(category<0||category===p.cuisine)&&
    (!a||(a==='pen'?DinnerSearch.regions.Peninsula.includes(p.city):a==='south'?DinnerSearch.regions['South Bay'].includes(p.city):p.city===a))&&
-   DinnerSearch.matches(p,q)&&(!(q.avoid.length||q.cooked||q.group)||allowed(p)&&!blocked(p))&&
+   DinnerSearch.matches(p,discovery?{...q,text:[]}:q)&&(!(q.avoid.length||q.cooked||q.group)||allowed(p)&&!blocked(p))&&
    (saved||!p.retired)&&(!$('autoOnly').checked||p.id.startsWith('osm'))&&
    (!$('matchesOnly').checked||allowed(p)&&!blocked(p))&&
    (!$('hideDairy').checked||!p.group.items.some(item=>analyze(item).dairy)))
  .sort((a,b)=>Number(blocked(a)||a.retired)-Number(blocked(b)||b.retired)||
     Number(!!a.unread)-Number(!!b.unread)||a.group.conflicts-b.group.conflicts||b.group.leads-a.group.leads||
     Number(b.fresh===true)-Number(a.fresh===true)||b.group.items.length-a.group.items.length);
+ shown=rankResults(shown,q);
  $('count').textContent=shown.length+(shown.length===1?' place':' places');
  $('pick').disabled=!shown.some(p=>allowed(p)&&!blocked(p));
  $('showMore').hidden=shown.length<=visibleCount;
@@ -108,13 +109,13 @@ function render(){
  const fav=isSaved(p.id),log=currentLog(p),g=p.group,flag=blocked(p)||g.conflicts>0;
  const badge=p.unread?(p.tried?'Unavailable':'Unchecked'):p.retired?'Archived':blocked(p)?'Cannot accommodate':g.conflicts?g.conflicts+' with conflicts':
   log.ingredients==='yes'&&log.equipment==='yes'?'Recheck on visit':g.diners.length?g.leads+'/'+g.diners.length+' with leads':'Call ahead';
- return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body"><div class="meta"><b>'+esc(p.live?p.kind:types[p.cuisine])+'</b> · '+esc(p.live?p.city+' · '+p.km.toFixed(1)+' km':p.area?p.area+', SF':p.city)+'</div><h2>'+esc(p.name)+'</h2>'+(p.unread?'<p class="menuState">'+esc(p.dish)+' · View website</p>':groupCard(p))+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">'+(p.unread?'View place':'View menu')+'</button></div></div></article>';
- }).join('')||'<div class="empty"><h2>'+(saved?'No saved places here':'No matches yet')+'</h2><p>'+(areaSearch?'Check more menus or adjust the filters. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>';
+ return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body">'+(p.rankLabel?'<div class="rankLabel">'+esc(p.rankLabel)+'</div>':'')+'<div class="meta"><b>'+esc(p.live?p.kind:types[p.cuisine])+'</b> · '+esc(p.live?p.city+' · '+p.km.toFixed(1)+' km':p.area?p.area+', SF':p.city)+'</div><h2>'+esc(p.name)+'</h2>'+(p.unread?'<p class="menuState">'+esc(p.dish)+' · View website</p>':groupCard(p))+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">'+(p.unread?'View place':'View menu')+'</button></div></div></article>';
+ }).join('')||'<div class="empty"><h2>'+(task?'Checking restaurants…':saved?'No saved places here':'No matches yet')+'</h2><p>'+(task?'Menus will appear as they are read.':areaSearch?'Check more menus or adjust the filters. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>';
 }
 function reset(mode=false){leaveCity();for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}
 $('all').onclick=()=>reset();$('saved').onclick=()=>reset(true);
 $('showMore').onclick=()=>{visibleCount+=36;render()};
-$('area').onchange=render;$('search').oninput=render;
+$('area').onchange=render;$('search').oninput=()=>{clearDiscovery();render()};
 $('chips').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){category=Number(b.dataset.cat);render();$('chips').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
 function heart(id){const p=shown.find(x=>x.id===id);state.saved=isSaved(id)?state.saved.filter(v=>v!==id):[...state.saved,id];if(p)remember(p);persist();render()}
 $('grid').onclick=e=>{
@@ -174,10 +175,6 @@ function detail(p){
  $('another').onclick=()=>$('pick').click();
  if(custom)$('remove').onclick=()=>{if($('remove').textContent!=='Confirm removal'){$('remove').textContent='Confirm removal';return}state.custom=state.custom.filter(x=>x.id!==p.id);state.saved=state.saved.filter(id=>id!==p.id);delete state.log[p.id];persist();modal.close();render()};
 }
-$('people').onclick=e=>{
- const b=e.target.closest('button');if(!b)return;
- const d=state.people[+b.dataset.person];d.active=!d.active;persist();render();
-};
 $('prefs').onclick=managePeople;
 function scan(t,c){
  const results=[];
@@ -223,7 +220,7 @@ $('add').onclick=()=>{
  };
 };
 
-$('loadProfile').onclick=()=>state.people.length?managePeople():editDiner();
+
 for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).onchange=render;
 async function load(){
  try{

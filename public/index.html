@@ -10,23 +10,29 @@
 <div class="brand"><svg width="42" height="42" viewBox="0 0 48 48" aria-hidden="true"><path fill="#ba3927" d="M3 22h42q-1 14-16 18v3H19v-3Q5 36 3 22"/><path stroke="#ba3927" stroke-width="3" stroke-linecap="round" d="M15 21 37 3M22 21 45 9"/><path stroke="#fff9ea" stroke-width="2" d="M6 27h36"/></svg>Table for Two</div>
 <nav><button id="all" aria-pressed="true">Explore</button><button id="saved" aria-pressed="false">Saved <span id="num"></span></button></nav><button id="prefs" class="outline"></button>
 </div></header>
-<main class="wrap"><div class="heading"><div><h1 id="title">Where should we eat?</h1><p id="intro">Compare menus for everyone at your table.</p></div>
+<main class="wrap"><div class="heading"><div><h1 id="title">Where should we eat?</h1></div>
 <div class="actions"><button class="outline askLocal" id="assistantOpen"><span aria-hidden="true">✦</span> Menu assistant</button><button id="add" class="outline"></button><button class="primary" id="pick"></button></div></div>
-<section class="feed"><div><strong id="partyTitle">Who’s eating?</strong><div id="partySub" class="small"></div><div id="people"></div></div><button class="outline" id="loadProfile">Add a diner</button></section>
-<section class="finder" aria-label="Live city search">
+<section class="finder" aria-label="Restaurant search">
+<form class="searches" id="mainSearch">
+<label class="field" id="find"></label><label class="field" id="where"></label>
+<button class="primary" id="discover">Find restaurants</button>
+</form>
+<div id="understood" class="small" aria-live="polite"></div>
+<div class="searchPrefs"><label><input type="checkbox" id="useAI"> Rank with on-device AI</label>
+<span class="small muted" id="aiHint">Optional · About 300 MB on first use · Your profiles stay here</span></div>
+<div class="nearbyRow" id="quickCities" aria-label="Bay Area live searches"></div>
+<details id="citySettings"><summary>Other cities &amp; search radius</summary>
 <form id="cityForm">
-<label for="cityQuery">Discover restaurants</label>
+<label for="cityQuery">City only</label>
 <input id="cityQuery" placeholder="Enter a city" maxlength="85" required autocomplete="off">
 <select id="radius" aria-label="Distance from city center"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="20">20 km</option></select>
 <button class="primary" id="lookup">Search city</button>
 </form>
-<div class="nearbyRow" id="quickCities" aria-label="Bay Area live searches"><strong>Bay Area</strong></div>
-<details class="small muted"><summary>How live search works</summary>Searches OpenStreetMap near the city center and checks six websites at a time. City lookup by <a href="https://open-meteo.com/">Open-Meteo</a> and GeoNames. Menu lookup uses Vercel with Jina Reader as a fallback. Dietary filters stay here.</details>
+<p class="small muted">Search checks up to 12 websites near the city center using OpenStreetMap. City lookup by <a href="https://open-meteo.com/">Open-Meteo</a> and GeoNames. Menu lookup uses Vercel with Jina Reader as a fallback. Dietary filters stay here.</p></details>
 <div class="cityBar"><select hidden aria-label="Choose city" id="cityOptions"></select><span id="liveStatus" role="status"></span>
 <button hidden id="stopCity" class="outline">Stop</button><button hidden id="moreCity" class="primary">Check more</button><button hidden id="returnHome" class="outline">Back to Bay Area</button></div>
+<div id="rankStatus" role="status" hidden></div>
 </section>
-<div class="searches"><label class="field" id="find"></label><label class="field" id="where"></label></div>
-<div id="understood" class="small" aria-live="polite"></div>
 <div class="tools"><div id="chips"></div></div>
 <div class="filters"><label><input type="checkbox" id="autoOnly"> Auto-discovered</label><label><input type="checkbox" id="matchesOnly"> A dish for each diner</label><label><input type="checkbox" id="hideDairy"> Hide dairy mentions</label></div>
 <div class="summary"><strong id="count" aria-live="polite"></strong><span id="reminder">Menu leads only · Confirm ingredients and shared equipment.</span></div>

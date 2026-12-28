@@ -31,7 +31,7 @@ const MenuAssistant=(()=>{
      return Number(!liquid&&/\b(steamed|grilled|roasted|warm|hot|steaming|fried|baked)\b/.test(text));
    };
  }
- function choices(places,q,one,party,search) {
+ function choices(places,q,one,party,search,limit=6) {
    const rows=[],score=preference(q,search);
    for(const p of places){
      if(p.unread||p.retired||p.group.conflicts||p.group.unknown)continue;
@@ -51,15 +51,20 @@ const MenuAssistant=(()=>{
      const variants=one?Math.min(6,Math.max(...valid.map(d=>d.items.length))):1;
      for(let j=0;j<variants;j++){
        const orders=valid.map(d=>({name:d.name,item:d.items[j]||d.items[0]}));
-       rows.push({p,orders});
+       rows.push({p,orders,minimum:Math.min(...valid.map(d=>d.items.length)),total:valid.reduce((n,d)=>n+d.items.length,0)});
      }
-     if(!score&&rows.length>=6)break;
+     if(!score&&rows.length>=limit)break;
    }
    if(score){
      const fit=row=>Math.min(...row.orders.map(o=>score(o.item)));
      rows.sort((a,b)=>fit(b)-fit(a));
    }
-   return rows.slice(0,6);
+   return rows.slice(0,limit);
+ }
+ function shortlist(places,q,party,search){
+   // Prefer the widest choice for the diner with the fewest options.
+   return choices(places,q,false,party,search,Infinity).sort((a,b)=>
+     b.minimum-a.minimum||b.total-a.total||(a.p.km??Infinity)-(b.p.km??Infinity));
  }
  function packet(rows,request,job){
    const clean=s=>String(s).replace(/[<>{}|\u0000-\u001f]/g,' ').slice(0,175);
@@ -79,7 +84,7 @@ const MenuAssistant=(()=>{
    if(/grill|steak|chicken/i.test(s))return 'marinade';
    return 'preparation';
  }
- return {choices,packet,accept,topics,fallback};
+ return {choices,shortlist,packet,accept,topics,fallback};
 })();
 if(typeof module!=='undefined')module.exports=MenuAssistant;
 

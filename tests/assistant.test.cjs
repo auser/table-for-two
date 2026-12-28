@@ -72,3 +72,71 @@ test('warm and broth preferences can surface a later restaurant while keeping al
  assert.equal(assistant.fallback({orders:[{item:build('Chicken phở','Chicken with noodles')}]}),'broth');
  assert.equal(assistant.fallback({orders:[{item:cold}]}),'preparation');
 });
+
+test('group requests parse the city and intent without accidental menu keywords',()=>{
+ for(const text of ['find sushi in Mountain View that works for everyone',
+    'sushi near Mt View that works for both of us','sushi in Mountain View, CA for our group']){
+   const q=search.parse(text);
+   assert.deepEqual(q.areas,['Mountain View']);
+   assert.deepEqual(q.cuisines,[2]);
+   assert(q.group);
+   assert.deepEqual(q.text,[]);
+ }
+ assert.deepEqual(search.parse('Thai in Santa Clara without dairy that works for everyone').avoid,['dairy']);
+});
+test('the main search discovers menus, screens each guest and applies only a current local model choice',async()=>{
+ const vm=require('node:vm'),fs=require('node:fs');
+ const nodes={},urls=[],jobs=[];
+ const get=id=>nodes[id]??={value:'',setAttribute(){},removeAttribute(){}};
+ get('radius').value='5';
+ const data={people:[a,b],log:{},saved:[]};
+ const menus=['','### Salmon roll\nsalmon with rice\n### Avocado roll\navocado with rice',
+   '### Cucumber maki\ncucumber and rice\n### Chicken roll\nchicken with rice','### Chicken roll\nchicken with butter'];
+ class Worker{
+   postMessage(packet){
+     if(packet.kind==='init')this.onmessage({data:{kind:'ready'}});
+     else jobs.push({packet,answer:index=>this.onmessage({data:{kind:'answer',job:packet.job,index,topic:'oil'}})});
+   }
+   terminate(){}
+ }
+ const app={document:{getElementById:get},localStorage:{getItem:k=>k.endsWith('webllm')?'on':JSON.stringify(data),setItem(){}},
+   navigator:{gpu:{}},Worker,URL,URLSearchParams,AbortController,AbortSignal,structuredClone,setTimeout,clearTimeout,
+   fetch:async url=>{
+     if(url==='./catalog.json')return {ok:true,json:async()=>({places:[place]})};
+     urls.push(String(url));
+     const id=new URL(url).searchParams.get('id');
+     const response=id?{pages:[{source:'https://example.org/menu',text:menus[+id.slice(1)]||''}]}:
+       {elements:Array.from({length:13},(_,i)=>({type:'node',id:i+1,lat:37.386,lon:-122.08,
+         tags:{name:'Example '+(i+1),website:'https://example.org/'+i,cuisine:'sushi'}}))};
+     return {ok:true,json:async()=>response};
+   }};
+ vm.createContext(app);
+ for(const [,file] of fs.readFileSync('public/index.html','utf8').matchAll(/<script src="([^"]+)"/g))
+   vm.runInContext(fs.readFileSync('public/'+file,'utf8'),app,{filename:file});
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ await tick();
+ get('search').value='find sushi in Mountain View that works for everyone';
+ get('search').oninput();
+ assert.equal(urls.length,0);
+ get('mainSearch').onsubmit({preventDefault(){}});
+ await tick();
+ assert.equal(urls.length,13);
+ assert.match(urls[0],/lat=37.38605/);
+ assert.doesNotMatch(urls.join(' '),/Private|diner|sushi|fish|avocado|dairy|everyone/i);
+ assert.equal(jobs.length,1);
+ assert.equal(jobs[0].packet.candidates.length,2);
+ assert.doesNotMatch(JSON.stringify(jobs[0].packet),/Private|butter|allergies/);
+ const first=()=>get('grid').innerHTML.match(/data-place="([^"]+)"/)?.[1];
+ assert.equal(first(),'osmn2');
+ jobs[0].answer(1);
+ assert.equal(first(),'osmn1');
+ assert.match(get('grid').innerHTML,/AI pick/);
+ assert.doesNotMatch(get('grid').innerHTML,/Example 3</);
+ get('mainSearch').onsubmit({preventDefault(){}});
+ await tick();
+ get('search').value='Thai in Santa Clara';
+ get('search').oninput();
+ jobs[1].answer(0);
+ assert.doesNotMatch(get('grid').innerHTML,/AI pick/);
+ assert.equal(get('rankStatus').hidden,true);
+});

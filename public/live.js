@@ -184,8 +184,9 @@ const Live = (() => {
  }
  function prioritize(rows,category,q){
    const selected=category<0?q.cuisines:[category];
-   const desired=rows.filter(p=>!selected.length||selected.includes(p.cuisine)||(category<0&&selected.includes(0)&&p.cuisine===2));
-   const score=p=>Number(p.direct)*3+Number(p.cuisine!==4)+Number(q.text.length&&q.text.every(t=>norm(p.kind+' '+p.name).includes(t)))*6;
+   const sushi=category<0&&selected.includes(2);
+   const desired=rows.filter(p=>(sushi&&(p.cuisine===0||/\bsushi\b/i.test(p.name)))||!selected.length||selected.includes(p.cuisine)||(category<0&&selected.includes(0)&&p.cuisine===2));
+   const score=p=>Number(sushi&&(p.cuisine===2||/\bsushi\b/i.test(p.name)))*10+Number(p.direct)*3+Number(p.cuisine!==4)+Number(q.text.length&&q.text.every(t=>norm(p.kind+' '+p.name).includes(t)))*6;
    return desired.filter(p=>p.unread).sort((a,b)=>score(b)-score(a)||a.km-b.km);
  }
  return {cities,nearby,check,prioritize,restaurants,menuLink,website,extract};

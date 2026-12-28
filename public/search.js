@@ -5,6 +5,7 @@ const DinnerSearch=(()=>{
  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  const join=(s,x)=>(' '+s+' ').includes(' '+x+' ');
  const regions={'South Bay':south,Peninsula:peninsula};
+ const bayCities=[...south,...peninsula,'San Francisco','Oakland','Berkeley','Richmond','Alameda','Emeryville','Fremont','Hayward','Union City','Newark','Dublin','Pleasanton','Livermore','Walnut Creek','Concord','San Ramon','San Leandro','San Rafael','Sausalito','Mill Valley','Novato','Napa','Santa Rosa','Vallejo','Fairfield','Los Gatos','Saratoga','Morgan Hill','Gilroy','Half Moon Bay','Pacifica'];
  const cityAliases={sf:'San Francisco',sj:'San Jose','mt view':'Mountain View'};
  const kinds={thai:1,sushi:2,japanese:0,pho:3,vietnamese:3};
  function parse(q,cities=[]){
@@ -16,12 +17,14 @@ const DinnerSearch=(()=>{
      return true;
    };
    const labels=[],areas=[],cuisines=[],avoid=[],foods=[];
-   const names=[...new Set([...Object.keys(regions),...south,...peninsula,'San Francisco',...cities])];
+   const names=[...new Set([...Object.keys(regions),...bayCities,...cities])];
    const aliases=new Map([...Object.entries(cityAliases),...names.map(n=>[norm(n),n])]);
    for(const [k,v] of [...aliases].sort((a,b)=>b[0].length-a[0].length)){
      if(k&&take(k)){areas.push(...(regions[v]||[v]));labels.push(v)}
    }
-   const group=take('for everyone')||take('for the group')||take('for our group')||take('for all of us');
+   if(areas.length){take('ca');take('california')}
+   const group=['for everyone','for everybody','for the group','for our group','for the whole group','for all of us','for both of us','for our table','for us all','everyone can eat','everyone can have','we can all eat','we can both eat','our profiles','our restrictions'].some(take);
+   if(group)s=s.replace(/\b(?:that|which|will|would|can|works?|suits?|fits?|matches?|accommodates?|meets?)\b/g,' ').replace(/ +/g,' ');
    // Relative pronouns do not identify a saved diner. Exclusions apply to all.
    s=s.replace(/\b(?:my partner|my friend|my spouse|one of us|the other|one person|someone|we|i|she|he|they|im) (?:is |am |are |has |have )?(?=allergic to |cant |cannot |avoids? |lactose |[a-z]+ allerg(?:y|ies) |vegan |vegetarian )/g,' ');
    s=' '+s.trim().replace(/ +/g,' ')+' ';
@@ -66,10 +69,12 @@ const DinnerSearch=(()=>{
  }
  function matches(p,q){
    if(q.areas.length&&!q.areas.includes(p.city))return false;
-   if(q.cuisines.length&&!q.cuisines.includes(p.cuisine)&&!(p.cuisine===2&&q.cuisines.includes(0)))return false;
+   if(q.cuisines.length&&!q.cuisines.includes(p.cuisine)&&!(p.cuisine===2&&q.cuisines.includes(0))){
+     if(!p.live||!q.cuisines.includes(2)||!(/\bsushi\b/i.test(p.name)||p.group.items.some(i=>/\b(sushi|nigiri|maki|sashimi)\b/i.test(i.dish+' '+i.evidence))))return false;
+   }
    const text=norm([p.name,p.kind,p.area,p.city,...p.group.items.flatMap(x=>[x.dish,x.evidence])].join(' '));
    return q.text.every(t=>text.includes(t))&&(!q.foods.length||p.group.items.some(i=>hasFoods(i,q.foods)));
  }
- return {regions,parse,matches,norm,hasFoods};
+ return {regions,bayCities,parse,matches,norm,hasFoods};
 })();
 if(typeof module!=='undefined')module.exports=DinnerSearch;

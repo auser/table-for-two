@@ -4,9 +4,17 @@
 
 Search a city on demand or browse a Bay Area catalog updated twice a week. Menu comparison happens in your browser. Filter by cuisine and city, select **View menu** to check the source and read a kitchen request, then record ingredient and shared-equipment answers separately. **Pick a place** skips recorded refusals, archived places and requests that conflict with the active profile. It can still suggest unconfirmed dishes.
 
+## Search for the group
+
+Use **Diners** in the header to choose who is eating. Its count shows the active profiles. In the main field, type “find sushi in Mountain View that works for everyone” and press Enter or **Find restaurants**. Typing filters the current list locally. Submitting a recognized city looks up nearby restaurants and reads up to 12 relevant websites with three concurrent readers. Use **Check more** for six additional websites. Search centers can include neighboring towns. Without a city, comparison uses the selected area or the current results.
+
+The app screens every selected diner first. A place needs a possible dish for each diner, and those dishes can differ. The initial ranking favors more choices for the diner with the fewest options, then total options and distance from the city center. With no selected profiles, “everyone” prompts you to use Diners. Unknown menu ingredients and shared equipment always require kitchen confirmation.
+
+Enable **Rank with on-device AI** once on a WebGPU device to compare up to six leading options and pick one to show first. The preference is saved in this browser. If fewer than two options remain or WebGPU fails, the app keeps the local rules ranking. Uncheck the box to cancel or unload the model. The sentence, profiles and notes stay on the device. The main field resolves known Bay Area names locally and can send a recognized city name to the geocoder. For other places use the separate city-only control.
+
 ## Search a city
 
-Pick a Bay Area shortcut for a live scan. For another location, use **Discover restaurants**, enter a city, choose a distance and press **Search city**. The five Bay Area shortcuts resolve directly to their California city centers. The first match starts automatically. Change the selected region if needed. The distance is from the city center and can include nearby towns. Select a cuisine or enter a food filter before searching to prioritize scans. Use **Check more** for additional batches, or click an unchecked card and choose **Check this menu**. **Saved** retains the latest available snapshot for places you save in this browser. Verify availability with the kitchen each time.
+Pick a Bay Area shortcut for a live scan. For another location, open **Other cities & search radius**, enter a city, choose a distance and press **Search city**. The five Bay Area shortcuts resolve directly to their California city centers. The first match starts automatically. Change the selected region if needed. The distance is from the city center and can include nearby towns. Select a cuisine or enter a food filter before searching to prioritize scans. Use **Check more** for additional batches, or click an unchecked card and choose **Check this menu**. **Saved** retains the latest available snapshot for places you save in this browser. Verify availability with the kitchen each time.
 
 The geocoder uses Open-Meteo and GeoNames. Public OpenStreetMap data comes from Overpass. Results are limited to 2,000 mapped places with public websites, deduplicated by URL. Coverage varies. A batch checks up to six sites, three at a time. Excerpts use priced rows and dish headings, with up to 45 entries per site. Recognition is strongest for English menus. Incomplete, non-English, image-only or dynamic menus can be missed or interpreted incorrectly. The app never certifies allergen safety.
 
@@ -33,7 +41,7 @@ The Pages workflow installs the pinned runtime from package-lock.json and stages
 
 ## Plain-English search
 
-Examples include “sushi in Mountain View without peanuts”, “Thai in Santa Clara”, “chicken in San José”, “vegetarian in the South Bay” and “phở for everyone”. The browser interprets phrases with a small, deterministic English parser. Read the interpretation under the search box. Search restrictions apply to everyone temporarily. Use separate profiles for different diets. Plain-English filters search the current results. Use the separate city field to start a live lookup. It does not check hours, proximity, price, booking availability or real-time restaurant status. Any city can be entered for a personal place.
+Examples include “sushi in Mountain View without peanuts”, “Thai in Santa Clara”, “chicken in San José”, “vegetarian in the South Bay” and “phở for everyone”. The browser interprets phrases with a small, deterministic English parser. Read the interpretation under the search box. Search restrictions apply to everyone temporarily. Use separate profiles for different diets. Submitting the main search starts discovery for recognized cities. Unrecognized descriptive words are preferences, not enforced dietary restrictions. It does not check hours, proximity, price, booking availability or real-time restaurant status. Any city can be entered for a personal place.
 
 ## Privacy and storage
 

@@ -1,10 +1,9 @@
 function activeDiners(){return state.people.filter(p=>p.active)}
 function shortName(p){return esc(p.name)}
 function profileBar(){
- $('loadProfile').textContent=state.people.length?'Manage diners':'Add a diner';
- $('people').innerHTML=state.people.map((d,i)=>'<button class="diner" data-person="'+i+'" aria-pressed="'+d.active+'"><span>'+esc(d.name.slice(0,1).toUpperCase())+'</span>'+shortName(d)+'</button>').join('');
- $('partyTitle').textContent=state.people.length?activeDiners().length+' at the table':'Who’s eating?';
- $('partySub').textContent=state.people.length?'Tap a name to include or exclude that diner.':'Add allergies, foods to avoid or a list of foods someone can eat.';
+ const n=activeDiners().length;
+ $('prefs').innerHTML=icon('sliders')+'Diners'+(state.people.length?'<span class="count">'+n+'</span>':'');
+ $('prefs').setAttribute('aria-label','Diners'+(state.people.length?' · '+n+' selected':''));
  $('matchesOnly').disabled=!activeDiners().length;
  if(!activeDiners().length)$('matchesOnly').checked=false;
 }
