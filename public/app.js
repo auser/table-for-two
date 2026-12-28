@@ -21,22 +21,25 @@ let state={saved:[],custom:[],log:{},cooked:false,exclude:[],contact:'unsure'};
 try{Object.assign(state,JSON.parse(localStorage.getItem(key)))}catch{}
 Party.migrate(state);
 function persist(){try{localStorage.setItem(key,JSON.stringify(state))}catch{$('local').textContent='Storage unavailable. Changes last only until reload.'}}
+let visibleCount=36;
 let saved=false,category=-1,shown=[],previous=null;
 function query(){
- return DinnerSearch.parse($('search').value,[...state.custom,...places].map(p=>p.city));
+ return DinnerSearch.parse($('search').value,[...state.custom,...places,...(areaSearch?.rows||[]),...Object.values(state.archive||{})].map(p=>p.city));
 }
 function catalog(q=query()){
  const diners=activeDiners().map(d=>({...d,avoid:[d.avoid,...q.avoid].filter(Boolean).join(', '),cooked:d.cooked||q.cooked}));
  if(!diners.length&&(q.avoid.length||q.cooked||q.foods.length))diners.push(Party.profile({name:'Search',avoid:q.avoid.join(', '),cooked:q.cooked},'temp'));
- const current=[...state.custom,...places];
- const archive=Object.values(state.archive||{}).filter(p=>!current.some(x=>x.id===p.id)).map(p=>({...p,retired:true,fresh:false}));
+ const current=areaSearch?areaSearch.rows:[...state.custom,...places];
  for(const d of diners)d.filterKey=q.avoid.join('|');
+ if(areaSearch)return current.map(p=>({...p,group:p.unread?{diners:[],items:[],leads:0,conflicts:0,unknown:1}:Party.compare(p,diners,q.foods)}));
+ const archive=Object.values(state.archive||{}).filter(p=>!current.some(x=>x.id===p.id)).map(p=>({...p,retired:true,fresh:false}));
  return current.concat(archive).map(p=>{
   return {...p,group:Party.compare(p,diners,q.foods)};
  });
 }
 function remember(p){
  if(p.id.startsWith('osm')){
+  if(p.live&&p.unread&&state.archive?.[p.id]?.evidence&&(isSaved(p.id)||state.log[p.id]))return;
   state.archive??={};
   const {group,...item}=p;
   if(isSaved(p.id)||state.log[p.id])state.archive[p.id]=item;
@@ -45,6 +48,12 @@ function remember(p){
 }
 function updateFeed(){
  profileBar();
+ if(areaSearch){
+   $('feedTitle').textContent='On-demand search · '+areaSearch.city.label;
+   $('stats').textContent=' · Website excerpts can be incomplete or out of date.';
+   if(!task)progress();
+   return;
+ }
  $('feedTitle').textContent=feed?.date?'Menu refresh · '+feed.date:'Starter menus · Dec 28, 2026';
  $('stats').textContent=feed?.date?' · '+feed.matched+' of '+feed.attempted+' sites returned matches.'+(!feed.discoveryOK?' Discovery unavailable. Using cached places.':''):' · Starter entries only.';
 }
@@ -55,7 +64,7 @@ function currentLog(p){
  return {...log,ingredients:log.ingredients==='no'?'no':'',equipment:log.equipment==='no'?'no':'',prior:!!log.date};
 }
 const blocked=p=>['ingredients','equipment'].some(k=>currentLog(p)[k]==='no');
-const allowed=p=>!p.retired&&!p.group.conflicts&&!p.group.unknown;
+const allowed=p=>!p.unread&&(!p.uncertain||p.group.leads>0)&&!p.retired&&!p.group.conflicts&&!p.group.unknown;
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 $('prefs').innerHTML=icon('sliders')+'Diners';
 $('add').innerHTML=icon('plus')+'New place';
@@ -72,12 +81,13 @@ function render(){
  if(q.unsupported.length)notes.push('Not checked · '+q.unsupported.join(', '));
  if(q.group&&!activeDiners().length)notes.push('Add diners to compare a group');
  if(q.avoid.length||q.cooked)notes.push('Applied to everyone for this search');
- $('understood').textContent=notes.length?notes.join('  /  '):'Search in plain English · Try “Thai in Santa Clara” or “chicken in San José”.';
+ $('understood').textContent=notes.length?notes.join('  /  '):areaSearch?'Filter these results in plain English. Try “sushi without dairy”. Use Check more to read further menus.':'Search in plain English · Try “Thai in Santa Clara” or “chicken in San José”.';
  const cities=[...new Set(entries.map(p=>p.city))].filter(x=>x!=='San Francisco').sort();
+ $('search').placeholder=areaSearch?'Filter by restaurant, cuisine, dish or restriction':'Try “sushi in Mountain View without shellfish”';
  $('area').innerHTML=opts([['','All areas'],['San Francisco','San Francisco'],['pen','Peninsula'],['south','South Bay'],...cities.map(c=>[c,c])],city);
  $('all').setAttribute('aria-pressed',!saved);$('saved').setAttribute('aria-pressed',saved);
  $('num').textContent=state.saved.length;
- $('title').textContent=saved?'Saved places':'Where should we eat?';
+ $('title').textContent=saved?'Saved places':areaSearch?'Near '+areaSearch.city.name:'Where should we eat?';
  $('intro').textContent=saved?'Your shortlist, with the latest kitchen notes on this device.':'Compare menus for everyone at your table.';
  $('chips').innerHTML=['All',...types].map((t,i)=>'<button class="chip" data-cat="'+(i-1)+'" aria-pressed="'+(category===i-1)+'">'+t+'</button>').join('');
  const a=$('area').value;
@@ -88,19 +98,22 @@ function render(){
    (!$('matchesOnly').checked||allowed(p)&&!blocked(p))&&
    (!$('hideDairy').checked||!p.group.items.some(item=>analyze(item).dairy)))
  .sort((a,b)=>Number(blocked(a)||a.retired)-Number(blocked(b)||b.retired)||
-    a.group.conflicts-b.group.conflicts||b.group.leads-a.group.leads||
+    Number(!!a.unread)-Number(!!b.unread)||a.group.conflicts-b.group.conflicts||b.group.leads-a.group.leads||
     Number(b.fresh===true)-Number(a.fresh===true)||b.group.items.length-a.group.items.length);
  $('count').textContent=shown.length+(shown.length===1?' place':' places');
  $('pick').disabled=!shown.some(p=>allowed(p)&&!blocked(p));
- $('grid').innerHTML=shown.map(p=>{
+ $('showMore').hidden=shown.length<=visibleCount;
+ $('showMore').textContent='Show more places ('+Math.max(0,shown.length-visibleCount)+')';
+ $('grid').innerHTML=shown.slice(0,visibleCount).map(p=>{
  const fav=isSaved(p.id),log=currentLog(p),g=p.group,flag=blocked(p)||g.conflicts>0;
- const badge=p.retired?'Archived':blocked(p)?'Cannot accommodate':g.conflicts?g.conflicts+' with conflicts':
+ const badge=p.unread?(p.tried?'Unavailable':'Unchecked'):p.retired?'Archived':blocked(p)?'Cannot accommodate':g.conflicts?g.conflicts+' with conflicts':
   log.ingredients==='yes'&&log.equipment==='yes'?'Recheck on visit':g.diners.length?g.leads+'/'+g.diners.length+' with leads':'Call ahead';
- return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body"><div class="meta"><b>'+types[p.cuisine]+'</b> · '+esc(p.area?p.area+', SF':p.city)+'</div><h2>'+esc(p.name)+'</h2>'+groupCard(p)+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">View menu</button></div></div></article>';
+ return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body"><div class="meta"><b>'+esc(p.live?p.kind:types[p.cuisine])+'</b> · '+esc(p.live?p.city+' · '+p.km.toFixed(1)+' km':p.area?p.area+', SF':p.city)+'</div><h2>'+esc(p.name)+'</h2>'+(p.unread?'<p class="menuState">'+esc(p.dish)+' · View website</p>':groupCard(p))+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">'+(p.unread?'View place':'View menu')+'</button></div></div></article>';
  }).join('')||'<div class="empty"><h2>'+(saved?'No saved places here':'No matches yet')+'</h2><p>Try another area, clear your filters or add a restaurant.</p><button class="outline" id="reset">Explore all</button></div>';
 }
-function reset(mode=false){for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}
+function reset(mode=false){leaveCity();for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}
 $('all').onclick=()=>reset();$('saved').onclick=()=>reset(true);
+$('showMore').onclick=()=>{visibleCount+=36;render()};
 $('area').onchange=render;$('search').oninput=render;
 $('chips').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){category=Number(b.dataset.cat);render();$('chips').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
 function heart(id){const p=shown.find(x=>x.id===id);state.saved=isSaved(id)?state.saved.filter(v=>v!==id):[...state.saved,id];if(p)remember(p);persist();render()}
@@ -126,6 +139,7 @@ async function copy(t){
 }
 function script(p){
  if(p.group.diners.length)return Party.call(p);
+ if(p.unread)return 'Could the chef review the recipes and shared equipment with us?';
  if(p.type==='other')return 'Could you check every ingredient in '+p.dish+', including sauces, cooking fats and shared equipment?';
  const [,order,checks,equipment]=plans[p.type];
  const extras=p.flags?.length?' The menu mentions '+p.flags.join(', ')+'. Can you check each of those specifically and prepare the dish separately?':'';
@@ -136,14 +150,22 @@ function detail(p){
  previous=p.id;
  const log=currentLog(p), custom=p.id.startsWith('u');
  const choice=(k,label)=>'<label class="entry">'+label+'<select id="'+k+'">'+opts([['','Unconfirmed'],['yes','Kitchen confirmed'],['no','Cannot accommodate']],log[k])+'</select></label>';
- const caution=p.type==='pho'?'Recipes vary. Review the entire broth and chicken seasoning and confirm the exact noodles. A familiar dish name alone cannot establish a match.':p.type==='raw'?'This request uses raw fish. Choose cooked salmon instead if raw fish is unsuitable.':'Ask for the exact preparation below. The standard sides and seasonings may differ.';
- show('<div class="over">'+types[p.cuisine]+' · '+esc(p.city)+'</div><h2 id="dt">'+esc(p.name)+'</h2><p class="muted">'+esc([p.address,p.city].filter(Boolean).join(', '))+'</p>'+
- '<div class="btns">'+(p.phone?'<a class="link primary" href="tel:+1'+p.phone+'">'+icon('phone',16)+' '+p.phone.replace(/(\d{3})(\d{3})(\d{4})/,'$1-$2-$3')+'</a>':'')+(p.url?link(p.source||p.url,'Menu'):'')+link(maps([p.name,p.address,p.city].join(' ')),'Map')+'<button class="outline" id="fav"></button></div>'+
- '<p class="muted small" style="margin-top:14px">'+esc(p.note)+'</p>'+groupDetails(p)+'<div class="warn">'+(blocked(p)?'Your notes say the kitchen cannot accommodate this request. ':!allowed(p)?'At least one request needs a different dish or more information. ':'')+caution+'</div>'+
+ const caution=p.live?'Automatic extraction can miss ingredients. Check the source and confirm the full recipe and shared equipment.':p.type==='pho'?'Recipes vary. Review the entire broth and chicken seasoning and confirm the exact noodles. A familiar dish name alone cannot establish a match.':p.type==='raw'?'This request uses raw fish. Choose cooked salmon instead if raw fish is unsuitable.':'Ask for the exact preparation below. The standard sides and seasonings may differ.';
+ show('<div class="over">'+esc(p.live?p.kind:types[p.cuisine])+' · '+esc(p.location||p.city)+'</div><h2 id="dt">'+esc(p.name)+'</h2><p class="muted">'+esc([p.address,p.city].filter(Boolean).join(', '))+'</p>'+
+ '<div class="btns">'+(p.phone?'<a class="link primary" href="tel:'+(p.live?'':'+1')+p.phone+'">'+icon('phone',16)+' '+(p.live?esc(p.phone):p.phone.replace(/(\d{3})(\d{3})(\d{4})/,'$1-$2-$3'))+'</a>':'')+(p.url?link(p.source||p.url,p.unread?'Website':'Menu'):'')+link(maps(p.coordinates?p.coordinates.join(','):[p.name,p.address,p.city].join(' ')),'Map')+'<button class="outline" id="fav"></button></div>'+
+ '<p class="muted small" style="margin-top:14px">'+esc(p.note)+'</p>'+(p.unread?(areaSearch?'<button class="outline" id="readPlace">Check this menu</button>':''):groupDetails(p))+'<div class="warn">'+(blocked(p)?'Your notes say the kitchen cannot accommodate this request. ':!allowed(p)?'At least one request needs a different dish or more information. ':'')+caution+'</div>'+
  '<div class="box"><h3>Ask the kitchen</h3>'+script(p).split('\n\n').map(s=>'<p>'+esc(s)+'</p>').join('')+'<button class="outline" id="copy">'+icon('copy',17)+'Copy call script</button></div>'+
  '<h3>Kitchen notes</h3><p class="small muted">'+(log.prior?'Older notes are preserved. Recheck for this group and menu.':'Confirm for the whole group. Recheck each visit.')+'</p><div class="two">'+choice('ingredients','Ingredients match')+choice('equipment','Prep meets your needs')+'</div>'+
  '<label class="entry">What did they say?<textarea id="notes" maxlength="1500" placeholder="Who you spoke with, changes to request…">'+esc(log.notes)+'</textarea></label>'+
  '<div class="btns"><button class="primary" id="record">Save notes</button><button class="outline" id="another">Another pick</button></div><p id="last" class="muted small">'+(log.date?'Last saved '+esc(log.date):'')+'</p>'+(custom?'<button class="text" id="remove">Remove this place</button>':''));
+ if(p.unread&&areaSearch)$('readPlace').onclick=()=>{
+   const row=areaSearch.rows.find(x=>x.id===p.id);
+   modal.close();
+   if(row)runCity(async signal=>{
+     await batch(signal,row);
+     if(!modal.open)detail(catalog().find(x=>x.id===row.id));
+   });
+ };
  const update=()=>{$('fav').innerHTML=icon('heart',17,isSaved(p.id))+(isSaved(p.id)?'Saved':'Save');$('fav').setAttribute('aria-pressed',isSaved(p.id));$('another').disabled=!shown.some(x=>x.id!==p.id&&allowed(x)&&!blocked(x))};
  update();$('fav').onclick=()=>{heart(p.id);update()};
  $('copy').onclick=async()=>{if(await copy(script(p)))$('copy').textContent='Copied'};
@@ -218,5 +240,6 @@ async function load(){
  }
  persist();render();
 }
+initCity();
 render();
 load().catch(()=>{$('stats').textContent='Could not load menus. Please reload the page.'});

@@ -67,7 +67,7 @@ const DinnerSearch=(()=>{
  function matches(p,q){
    if(q.areas.length&&!q.areas.includes(p.city))return false;
    if(q.cuisines.length&&!q.cuisines.includes(p.cuisine)&&!(p.cuisine===2&&q.cuisines.includes(0)))return false;
-   const text=norm([p.name,p.area,p.city,...p.group.items.flatMap(x=>[x.dish,x.evidence])].join(' '));
+   const text=norm([p.name,p.kind,p.area,p.city,...p.group.items.flatMap(x=>[x.dish,x.evidence])].join(' '));
    return q.text.every(t=>text.includes(t))&&(!q.foods.length||p.group.items.some(i=>hasFoods(i,q.foods)));
  }
  return {regions,parse,matches,norm,hasFoods};

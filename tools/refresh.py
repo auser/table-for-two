@@ -75,14 +75,14 @@ def request(url, limit=3000000, timeout=12):
         return int(status),redirect,mime,body.read_bytes()
 
 
-def fetch(url):
+def fetch(url,requester=request):
     for _ in range(4):
         u = valid(url)
         host = u.hostname
         with locks.setdefault(host, threading.Lock()):
             if host not in rules:
                 robots = RobotFileParser()
-                status, _, _, text = request('https://'+host+'/robots.txt', 512000)
+                status, _, _, text = requester('https://'+host+'/robots.txt', 512000)
                 if status not in (200,404,410):
                     raise ValueError('unable to verify robots rules')
                 robots.parse(text.decode('utf8','replace').splitlines() if status == 200 else [])
@@ -97,7 +97,7 @@ def fetch(url):
                 raise ValueError('robots limits')
             time.sleep(max(0,last[host]+delay-time.monotonic()))
             try:
-                status, redirect, mime, body = request(url)
+                status, redirect, mime, body = requester(url)
             finally:
                 last[host] = time.monotonic()
         if status==200:
@@ -111,8 +111,9 @@ def fetch(url):
 class Menu(HTMLParser):
     breaks = {'li','p','div','tr','h1','h2','h3','h4','h5','br','article','section','dt','dd'}
     hidden = {'script','style','svg','noscript','nav','footer','template'}
-    def __init__(self):
+    def __init__(self,headings=False):
         super().__init__()
+        self.headings=headings
         self.parts, self.links, self.skip = [], [], 0
     def handle_starttag(self, tag, attrs):
         if tag in self.hidden:
@@ -121,6 +122,8 @@ class Menu(HTMLParser):
             self.links.append(dict(attrs).get('href') or '')
         if tag in self.breaks:
             self.parts.append('\n')
+        if self.headings and not self.skip and tag in ('h2','h3','h4','h5','dt'):
+            self.parts.append('### ')
     def handle_endtag(self, tag):
         if tag in self.hidden:
             self.skip=max(0,self.skip-1)
@@ -131,14 +134,14 @@ class Menu(HTMLParser):
             self.parts.append(data)
 
 
-def extract(url,mime,body):
+def extract(url,mime,body,headings=False):
     if body.startswith(b'%PDF-'):
         pdf=subprocess.run(['pdftotext','-f','1','-l','12','-layout','-','-'],input=body,
                            capture_output=True,timeout=12,check=True)
         return re.sub(r' {5,}', '\n', pdf.stdout.decode('utf8','replace')),[]
     if 'html' not in mime and not mime.startswith('text/plain'):
         return '',[]
-    menu=Menu()
+    menu=Menu(headings)
     menu.feed(body.decode('utf8','replace'))
     matches=[]
     for raw in menu.links:

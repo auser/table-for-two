@@ -1,0 +1,176 @@
+// Only location and public restaurant identifiers leave the page. The menu
+// reader never receives search text, names of diners or dietary information.
+const Live = (() => {
+ const api='https://table-for-two-menus.vercel.app/api/directory?';
+ const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+ const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const memo=new Map();
+ const times=[];
+ async function request(url,signal,ms=12000){
+   const timeout=AbortSignal.timeout(ms);
+   const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.any([signal,timeout])});
+   if(!res.ok)throw Error(res.status===429?'Rate limit reached. Try again in a minute.':'Service returned '+res.status);
+   return res;
+ }
+ async function cached(key,signal,load){
+   if(memo.get(key)?.until>Date.now())return structuredClone(memo.get(key).value);
+   const value=await load();
+   signal.throwIfAborted();
+   if(memo.size>=60)memo.delete(memo.keys().next().value);
+   memo.set(key,{until:Date.now()+900000,value:structuredClone(value)});
+   return value;
+ }
+ const validPoint=(lat,lng)=>Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
+ async function cities(input,signal){
+   return cached('city/'+norm(input),signal,async()=>{
+     const u=new URL('https://geocoding-api.open-meteo.com/v1/search');
+     u.search=new URLSearchParams({name:input,count:12,language:'en'});
+     let result;
+     try{result=await (await request(u,signal)).json()}
+     catch{signal.throwIfAborted();result=await (await request(api+new URLSearchParams({city:input}),signal)).json()}
+     const rows=(result.results||[]).filter(x=>validPoint(x.latitude,x.longitude)&&/^PPL/.test(x.feature_code));
+     return rows.map(x=>({lat:x.latitude,lng:x.longitude,name:x.name,
+       label:[...new Set([x.name,x.admin1,x.country].filter(Boolean))].join(', ')}));
+   });
+ }
+ function website(raw,base){
+   if(!raw||raw.length>800)return '';
+   try{
+     const u=new URL(raw,base);
+     if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.port||
+       !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname)||/\.(local|internal|example|localhost|invalid|test|home|lan|onion)$/.test(u.hostname)||
+       /(^|\.)(jina\.ai|facebook\.com|instagram\.com|tiktok\.com|x\.com|twitter\.com|google\.com|yelp\.com)$/.test(u.hostname))return '';
+     u.protocol='https:';u.hash='';
+     for(const k of [...u.searchParams.keys()])if(/^(utm_|token|session|key|auth|fbclid)/i.test(k))u.searchParams.delete(k);
+     return u.href;
+   }catch{return ''}
+ }
+ function restaurants(elements,city){
+   const seen=new Set(),out=[];
+   for(const el of elements){
+     const t=el.tags||{},geo=el.center||el;
+     if(!/^(node|way|relation)$/.test(el.type)||!Number.isSafeInteger(el.id)||!validPoint(geo.lat,geo.lon))continue;
+     const name=String(t.name||t['name:en']||'').trim().slice(0,100);
+     const direct=website(t['website:menu'])||website(t['menu:website'])||website(t.menu);
+     const url=direct||website(t.website)||website(t['contact:website']);
+     if(!name||!url||seen.has(url))continue;
+     seen.add(url);
+     const c=norm(t.cuisine).replaceAll('_',' ').replaceAll(';',', ');
+     const cuisine=/sushi/.test(c)?2:/japanese|ramen|yakitori/.test(c)?0:/thai/.test(c)?1:/vietnamese|pho/.test(c)?3:4;
+     const number=String(t.phone||t['contact:phone']||'').split(';')[0].replace(/[^+\d]/g,'');
+     const km=111.2*Math.hypot(geo.lat-city.lat,(geo.lon-city.lng)*Math.cos(city.lat*Math.PI/180));
+     out.push({id:'osm'+el.type[0]+el.id,name,url,city:city.name,location:city.label,coordinates:[geo.lat,geo.lon],
+       address:[t['addr:housenumber'],t['addr:street'],t['addr:city']].filter(Boolean).join(' ').slice(0,160),
+       phone:/^\+\d{7,15}$/.test(number)?number:'',kind:c.slice(0,55)||'Restaurant',cuisine,i:el.id%10,
+       direct:!!direct,km,live:true,unread:true,dish:'Menu not checked',type:'other',note:'Open the restaurant website to verify its current menu.'});
+   }
+   return out.sort((a,b)=>a.km-b.km);
+ }
+ async function nearby(city,km,signal){
+   if(!validPoint(city.lat,city.lng)||![2,5,10,20].includes(km))throw Error('Choose a city and distance.');
+   return cached([city.lat,city.lng,km].join('/'),signal,async()=>{
+     const point=new URLSearchParams({lat:city.lat,lng:city.lng,km}).toString();
+     try{
+       const data=await (await request(api+point,signal,27000)).json();
+       if(Array.isArray(data.elements))return restaurants(data.elements,city).map(p=>({...p,point}));
+     }catch{signal.throwIfAborted()}
+     const query='[out:json][timeout:18];nwr(around:'+km*1000+','+city.lat+','+city.lng+')["amenity"~"^(restaurant|fast_food|cafe)$"]["name"][~"^(website|contact:website|website:menu|menu:website|menu)$"~"^https?://"];out tags center 2000;';
+     for(const ep of endpoints){
+       try{
+         const res=await request(ep+'?'+new URLSearchParams({data:query}),signal,24000);
+         const data=await res.json();
+         if(data.remark||!Array.isArray(data.elements))throw Error();
+         return restaurants(data.elements,city);
+       }catch(e){signal.throwIfAborted();if(e.message.includes('Rate limit'))throw e}
+     }
+     throw Error('Restaurant directory unavailable. Try a smaller distance or retry shortly.');
+   });
+ }
+ function menuLink(text,url){
+   const host=u=>new URL(u).hostname.replace(/^www\./,'');
+   const links=[];
+   for(const [,label,target] of text.matchAll(/\[([^\]\n]{1,70})\]\((https?:\/\/[^)\s]+)\)/g)){
+     const next=website(target);
+     if(!next||next===url||host(next)!==host(url))continue;
+     if(!/menu|dinner|lunch|speisekarte|carte|carta|menú|メニュー/i.test(label+' '+target))continue;
+     if(/wine|bar menu|cocktail|drinks|catering|privacy|kids|gift/i.test(label))continue;
+     links.push([/food|dinner|lunch/i.test(label)?0:1,next]);
+   }
+   return links.sort((a,b)=>a[0]-b[0])[0]?.[1];
+ }
+ // English food names and priced menu rows in other languages. Do not turn
+ // an arbitrary sentence containing a food word into a suggested dish.
+ const foods=/\b(salmon|sake sashimi|sashimi|nigiri|maki|rolls?|teriyaki|chicken|pho|tofu|rice|curry|pad thai|pad see ew|satay|som tum|soba|udon|ramen|yakitori|tuna|beef|pork|steak|shrimp|prawns?|salad|noodles?|dumplings?|wings|soup|burger|sandwich|tacos?|burrito|pizza|margherita|lasagna|pasta|spaghetti|ravioli|risotto|falafel|shawarma|hummus|paneer|biryani|masala|kebab|omelet|avocado toast|pancakes?|waffles?|fish|lentils|potatoes|vegetables|cauliflower|broccoli|eggplant|mushrooms?)\b/;
+ const price=/(?:[$£€¥₹]\s*\d+|\d+[.,]\d{2}\b|\d+\s*(?:€|円|kr\b|USD|CAD|GBP|THB))/i;
+ const junk=/https?:|www\.|all rights|copyright|hours|reservations?|cookie|privacy|call us|order online|sign in|add to cart|gift card|open daily|delivery|contact us|join us|directions|newsletter|welcome|our story|about us|read more|download|click here|^title:|^url source:|menu$|best in|^we |^our |^at |^located |^try our/i;
+ function extract(text,source,name=''){
+   const lines=text.slice(0,220000).split('\n').map(l=>({
+     heading:/^#{2,6}\s|^\*\*/.test(l.trim()),
+     value:l.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1')
+        .replace(/[#*_>|~]/g,' ').replace(/\s+/g,' ').trim()
+   })).filter(l=>l.value&&!/^[-=]+$/.test(l.value));
+   const results=[],seen=new Set();
+   for(let i=0;i<lines.length&&results.length<45;i++){
+     const {value,heading}=lines[i];
+     if(value.length>200||junk.test(value)||!/\p{L}{2}/u.test(value)||norm(value)===norm(name))continue;
+     const next=lines[i+1],priced=price.test(value),nearPrice=next&&price.test(next.value)&&next.value.length<16;
+     const recognized=foods.test(norm(value));
+     if(!priced&&!nearPrice&&!(recognized&&heading&&value.length<76))continue;
+     if(!recognized&&!priced&&!(heading&&nearPrice))continue;
+     if(heading&&!priced&&!nearPrice&&(!next||next.heading||next.value.length<10))continue;
+     const dish=value.replace(price,'').replace(/^\s*\d+[.)]\s*|^[\s–-]+|[\s–-]+$/g,'').trim().slice(0,85);
+     if(!/\p{L}{2}/u.test(dish)||seen.has(norm(dish))||/^(add |extra |choose |from |starting |regular$|large$|small$|price|side of |water$)/i.test(dish))continue;
+     seen.add(norm(dish));
+     let evidence=value;
+     const extra=nearPrice?lines[i+2]:next;
+     if(extra&&(extra.value.split(/\s+/).length>=4||/[,;]|^with /i.test(extra.value))&&!extra.heading&&!price.test(extra.value)&&!junk.test(extra.value)&&extra.value.length>=6&&extra.value.length<240)evidence+=' · '+extra.value;
+     results.push({dish,evidence,source,type:'other',checked:new Date().toISOString().slice(0,10),uncertain:!recognized||(!priced&&!nearPrice&&!evidence.includes(' · '))});
+   }
+   return results.sort((a,b)=>Number(a.uncertain)-Number(b.uncertain));
+ }
+ async function read(url,signal){
+   while(times[0]<=Date.now()-61000)times.shift();
+   if(times.length>=18)throw Error('Reader limit reached. Wait one minute before checking more.');
+   times.push(Date.now());
+   const res=await request('https://r.jina.ai/'+url,signal,19000);
+   return (await res.text()).slice(0,220000);
+ }
+ async function check(p,signal){
+   if(!website(p.url))throw Error('Missing website');
+   return cached('menu/'+p.url,signal,async()=>{
+     if(p.point){
+       const data=await (await request(api+p.point+'&id='+p.id.slice(3),signal,33000)).json();
+       const items=[],seen=new Set();
+       for(const page of data.pages||[]){
+         const url=website(page.source);
+         if(!url)continue;
+         for(const dish of extract(page.text,url,p.name)){
+           if(seen.has(norm(dish.dish)))continue;
+           seen.add(norm(dish.dish));items.push(dish);
+         }
+       }
+       if(!items.length)throw Error('No readable menu rows');
+       return items.sort((a,b)=>Number(a.uncertain)-Number(b.uncertain)).slice(0,45);
+     }
+     const first=await read(p.url,signal);
+     let items=extract(first,p.url,p.name);
+     const second=menuLink(first,p.url);
+     if(second&&items.length<5){
+       try{
+         const more=extract(await read(second,signal),second,p.name);
+         if(more.length)items=more;
+       }catch(e){if(!items.length)throw e}
+     }
+     if(!items.length)throw Error('No readable menu rows');
+     return items;
+   });
+ }
+ function prioritize(rows,category,q){
+   const selected=category<0?q.cuisines:[category];
+   const desired=rows.filter(p=>!selected.length||selected.includes(p.cuisine)||(category<0&&selected.includes(0)&&p.cuisine===2));
+   const score=p=>Number(p.direct)*3+Number(p.cuisine!==4)+Number(q.text.length&&q.text.every(t=>norm(p.kind+' '+p.name).includes(t)))*6;
+   return desired.filter(p=>p.unread).sort((a,b)=>score(b)-score(a)||a.km-b.km);
+ }
+ return {cities,nearby,check,prioritize,restaurants,menuLink,website,extract};
+})();
+if(typeof module!=='undefined')module.exports=Live;

@@ -1,0 +1,46 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const Live=require('../public/live');
+const party=require('../public/party');
+const query=require('../public/search');
+const city={name:'Example',label:'Example, Canada',lat:49,lng:-123};
+const row={type:'node',id:45,lat:49.001,lon:-123.002,tags:{name:'Bistro',website:'https://example.org',cuisine:'thai'}};
+test('map identity, location and URL handling',()=>{
+ const [r,...rest]=Live.restaurants([row,row,{...row,id:1,tags:{name:'Invalid',website:'javascript:alert()'}}],city);
+ assert.equal(r.id,'osmn45');
+ assert.equal(r.cuisine,1);
+ assert(r.km<1&&r.unread);
+ assert.deepEqual(rest,[]);
+ for(const url of ['ftp://example.org','https://user@site.com','http://127.0.0.1','https://localhost','https://[::1]/'])assert.equal(Live.website(url),'');
+ assert.equal(Live.menuLink('[Dinner](https://other.org/menu) [Menu](https://example.org/menu)',row.tags.website),'https://example.org/menu');
+});
+test('menu lines include adjacent details, block conflicts and flag unknown language',()=>{
+ const items=Live.extract('Order online\nChicken teriyaki $12\nWith sesame and soy glaze\nRavioli $13.00\nWith butter and cheese\nCafé con leche €4.00','https://example.org/menu');
+ assert.equal(items.length,3);
+ const diner=party.profile({allergies:'soy, milk'},'test');
+ assert.equal(party.check(items[0],diner).level,2);
+ assert.equal(party.check(items[1],diner).level,2);
+ assert.equal(party.check(items[2],diner).level,1);
+ assert.deepEqual(Live.extract('Welcome to the best chicken restaurant!\nOpen daily\nOrder online $12'),[]);
+});
+test('live location lookup and scan never send dietary filters or diner names',async t=>{
+ const urls=[];
+ const responses=[{results:[{name:'Example',feature_code:'PPL',country:'Canada',latitude:49,longitude:-123}]},{elements:[row]},{pages:[{source:'https://example.org',text:'Chicken satay $14\nWith peanuts and coconut'}]}];
+ const original=global.fetch;
+ t.after(()=>{global.fetch=original});
+ global.fetch=async url=>{urls.push(String(url));return {ok:true,json:async()=>responses.shift()}};
+ const signal=new AbortController().signal;
+ const [location]=await Live.cities('Example',signal);
+ const rows=await Live.nearby(location,5,signal);
+ const q=query.parse('Thai without peanuts');
+ const [candidate]=Live.prioritize(rows,-1,q);
+ const [dish]=await Live.check(candidate,signal);
+ const d=party.profile({name:'Sample',avoid:q.avoid},'a');
+ assert.equal(party.check(dish,d).level,2);
+ assert.equal(urls.length,3);
+ assert(!/peanuts|sample|thai|example.org/i.test(urls.join(' ')));
+ assert(urls[2].includes('id=n45'));
+ assert.deepEqual(await Live.nearby(location,5,signal),rows);
+ assert.equal(urls.length,3);
+});
+

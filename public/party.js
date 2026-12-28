@@ -3,7 +3,7 @@ const analyzeDish = typeof module!=="undefined" ? require("./analyze.js") : anal
 // Everything here runs on the user's device. Menu terms are leads, never clearance.
 const Party = (() => {
   const groups = {
-    dairy: 'milk|butter|buttermilk|cream|ghee|cheese|yogurt|yoghurt|whey|casein|caseinate|lactose|parmesan|mozzarella|paneer|dairy|curd|milkfat|creamy',
+    dairy: 'milk|buttery|butter|buttermilk|cream|ghee|cheesy|cheese|yogurt|yoghurt|whey|casein|caseinate|lactose|parmesan|mozzarella|paneer|dairy|curd|milkfat|creamy',
     eggs: 'eggs?|mayo|mayonnaise|aioli|meringue|custard|albumen|omelette|omelet',
     peanuts: 'peanuts?|groundnuts?|arachis',
     'tree nuts': 'tree nuts?|almonds?|walnuts?|cashews?|pecans?|pistachios?|hazelnuts?|macadamias?|brazil nuts?|pine nuts?|praline|marzipan',
@@ -95,6 +95,7 @@ const Party = (() => {
         !(x==='sake'&&approved.includes('salmon'))&&!approved.includes(x));
       if(unknown.length)questions.push('Confirm all components');
     }
+    if(item.uncertain)questions.push('Check menu wording and translation');
     if(!item.evidence?.trim())questions.push('No menu description');
     if(limited&&item.type==='other'&&!Object.values(person.foods).flatMap(split).map(normalize).includes(normalize(item.dish)))
       questions.push('Confirm all components');
@@ -102,7 +103,7 @@ const Party = (() => {
     return {item,level,conflict,questions:[...new Set(questions)],hits:evaluation.hits};
   }
   function compare(place,people,wanted=[]){
-    const items=[{dish:place.dish,type:place.type,evidence:place.evidence,source:place.source||place.url,checked:place.checked},...(place.options||[])];
+    const items=[{dish:place.dish,uncertain:place.uncertain,type:place.type,evidence:place.evidence,source:place.source||place.url,checked:place.checked},...(place.options||[])];
     const diners=people.filter(p=>p.active).map(person=>{
       const choices=items.map(item=>{
         const result=check(item,person);

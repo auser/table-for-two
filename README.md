@@ -2,7 +2,17 @@
 
 [Open the dinner planner](https://auser.github.io/table-for-two/) · [Refresh history](https://github.com/auser/table-for-two/actions/workflows/pages.yml)
 
-A Bay Area restaurant finder with twice-weekly menu collection and browser-local comparison. Filter by cuisine and city, select **View menu** to check the source and read a kitchen request, then record ingredient and shared-equipment answers separately. **Pick a place** skips recorded refusals, archived places and requests that conflict with the active profile. It can still suggest unconfirmed dishes.
+Search a city on demand or browse a Bay Area catalog updated twice a week. Menu comparison happens in your browser. Filter by cuisine and city, select **View menu** to check the source and read a kitchen request, then record ingredient and shared-equipment answers separately. **Pick a place** skips recorded refusals, archived places and requests that conflict with the active profile. It can still suggest unconfirmed dishes.
+
+## Search a city
+
+Use **Discover restaurants**, enter a city such as Seattle or Paris, choose a distance and press **Search city**. The first match starts automatically. Change the selected region if needed. The distance is from the city center and can include nearby towns. Select a cuisine or enter a food filter before searching to prioritize scans. Use **Check more** for additional batches, or click an unchecked card and choose **Check this menu**. **Saved** retains the latest available snapshot for places you save in this browser. Verify availability with the kitchen each time.
+
+The geocoder uses Open-Meteo and GeoNames. Public OpenStreetMap data comes from Overpass. Results are limited to 2,000 mapped places with public websites, deduplicated by URL. Coverage varies. A batch checks up to six sites, three at a time. Excerpts use priced rows and dish headings, with up to 45 entries per site. Recognition is strongest for English menus. Incomplete, non-English, image-only or dynamic menus can be missed or interpreted incorrectly. The app never certifies allergen safety.
+
+The city field goes to the geocoder. The city center, radius and public restaurant IDs go to the Vercel function. It validates the place against the map results, checks robots rules and reads bounded public HTML. If the directory function is unavailable, the browser can query Overpass directly and send public restaurant URLs to Jina Reader. These services receive normal network metadata. Enter only a location in the city box. Diner profiles, notes and the separate food search are kept out of these requests. Browser lookups use a short in-memory cache. The API also caches public listings and excerpts.
+
+The frontend remains on GitHub Pages. The companion API at https://table-for-two-menus.vercel.app/api/directory runs separately on Vercel. Publish only api/directory.py, tools/refresh.py, tools/__init__.py and vercel.json to that project when the API changes. It has no required credentials. The browser origin is restricted to https://auser.github.io. For higher traffic or commercial use, review provider terms and quotas, add shared rate limits and provision dedicated directory capacity.
 
 ## Plan a group meal
 
@@ -13,7 +23,7 @@ A Bay Area restaurant finder with twice-weekly menu collection and browser-local
 
 ## Plain-English search
 
-Examples include “sushi in Mountain View without peanuts”, “Thai in Santa Clara”, “chicken in San José”, “vegetarian in the South Bay” and “phở for everyone”. The browser interprets phrases with a small, deterministic English parser. Read the interpretation under the search box. Search restrictions apply to everyone temporarily. Use separate profiles for different diets. The app searches a periodically updated regional catalog. It does not check hours, proximity, price, booking availability or real-time restaurant status. Any city can be entered for a personal place.
+Examples include “sushi in Mountain View without peanuts”, “Thai in Santa Clara”, “chicken in San José”, “vegetarian in the South Bay” and “phở for everyone”. The browser interprets phrases with a small, deterministic English parser. Read the interpretation under the search box. Search restrictions apply to everyone temporarily. Use separate profiles for different diets. Plain-English filters search the current results. Use the separate city field to start a live lookup. It does not check hours, proximity, price, booking availability or real-time restaurant status. Any city can be entered for a personal place.
 
 ## Privacy and storage
 

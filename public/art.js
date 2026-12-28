@@ -22,6 +22,7 @@ function picture(type, i) {
  repeat(3,j=>at(57,-17,15+j*35,.65,leaf))+repeat(10,j=>oval(Math.sin(j*21)*62,Math.cos(j*9)*7-2,4,2,'none','stroke="#54754a" stroke-width="2"'))+
  line('M-74 -12L64 -89 M-52 -12L84 -86',dark,5)+repeat(3,j=>line('M'+(-70+j*23)+' -51q-9 -8 0 -15t0 -17',white,3));
  let food=type==='pho'?bowl:plate+(type==='skewer'?at(-8,-3,-15,1,stick)+at(11,26,-15,1,stick):type==='raw'?at(-22,4,5,1.25,leaf)+at(-8,6,45,1.1,leaf)+repeat(5,j=>at(-58+j*27,21-j*6,-6,1,slice))+repeat(3,j=>at(46+j*12,29-j*3,0,.84,cucumber)):type==='thai'?at(44,-11,0,1,rice)+at(-26,19,-13,.95,salmon)+repeat(4,j=>at(-83+j*9,-1-j*4,20,1,oval(0,0,11,6,'#eb6c24','stroke="#f8962d" stroke-width="2"'))):at(11,0,-10,.98,salmon)+repeat(3,j=>at(-52+j*15,29-j*3,-9,1,cucumber)));
+ if(type==='other')food=plate+at(0,5,0,1,rice)+repeat(3,j=>at(-50+j*12,24-j*2,-9,1,cucumber));
  return '<div class="art" style="background:'+paper+'"><svg viewBox="-200 -100 400 200" aria-hidden="true">'+
  at(-144,53,-12,1,line('M-80 -28H27 M-80 -20H27 M-80 -12H27 M-80 -4H27 M-80 4H27 M-80 12H27 M-80 20H27 M-80 28H27',white,3))+
  (type==='pho'?'':at(104,51,-26,1,line('M-35 10H115 M-34 18H117',dark,4)))+
