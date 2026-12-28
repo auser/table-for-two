@@ -76,3 +76,9 @@ test('separate heading lines keep their own ingredients and ignore checkout tota
  assert.doesNotMatch(items[0].evidence,/salmon/);
  assert.match(items[1].evidence,/salmon/);
 });
+test('published stylesheet includes the existing grid, mobile layout and live search styles',()=>{
+ const css=require('node:fs').readFileSync('public/style.css','utf8');
+ assert.doesNotMatch(css,/<(!doctype|html|body|script)/i);
+ for(const selector of ['#grid{display:grid','.card{cursor:pointer','@media(max-width:660px)','.finder{','.nearbyRow{'])assert(css.includes(selector),selector);
+ assert.equal(css.split('{').length,css.split('}').length);
+});
