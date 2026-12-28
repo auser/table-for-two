@@ -64,7 +64,7 @@ def request(url, limit=3000000, timeout=12):
         body = Path(tmp) / 'body'
         cmd = ['curl','-q','--silent','--show-error','--globoff','--noproxy','*','--proto','=https',
                '--connect-timeout','6','--max-time',str(timeout),'--max-filesize',str(limit),
-               '--resolve',host+':443:'+sorted(ips)[0],'-A',UA,'-o',str(body),
+               '--resolve',host+':443:'+','.join(sorted(ips)),'-A',UA,'-o',str(body),
                '-w','%{http_code}\n%{redirect_url}\n%{content_type}',url]
         res = subprocess.run(cmd, timeout=timeout+3, capture_output=True, check=True)
         status, redirect, mime = res.stdout.decode('utf8', 'replace').split('\n',2)
@@ -287,22 +287,31 @@ def dedup(rows):
 def build(starters,prior,discovered,worker=inspect_place):
     old={p['id']:p for p in prior.get('places',[])}
     known={p['id']:p for p in starters}
-    candidates=list(dedup([*starters,*discovered]))[len(starters):]
+    # Cache only public website coordinates, never user profile data. During a
+    # discovery outage these allow another menu scan without a directory query.
+    pool_rows=discovered or prior.get('directory',[])
+    if not pool_rows:
+        fields=('name','city','cuisine','address','area','id','phone','url','i')
+        pool_rows=[{k:p[k] for k in fields} for p in old.values() if p['id'].startswith('osm')]
+    candidates=list(dedup([*starters,*pool_rows]))[len(starters):]
     # Rotate through restaurant websites over time, including previously missed menus.
-    week=str(TODAY.toordinal()//7)
+    week=str(TODAY)
     candidates.sort(key=lambda p:hashlib.sha256((week+p['id']).encode()).digest())
+    if not prior.get('anchors'):
+        # Recheck early cached matches after the parser upgrade.
+        candidates.sort(key=lambda p:p['id'] not in old)
     jobs=starters+candidates[:36]
     with futures.ThreadPoolExecutor(max_workers=5) as pool:
         hits=[p for p in pool.map(worker,jobs) if p]
     for p in old.values():
-        if (not p['id'].startswith('p') or p.get('source')) and (TODAY-dt.date.fromisoformat(p['checked'])).days<=90:
+        if (p['id'].startswith('osm') or (prior.get('anchors') and p.get('source'))) and (TODAY-dt.date.fromisoformat(p['checked'])).days<=90:
             known[p['id']]=p
     for p in hits:
         known[p['id']]=dict(p,first=old.get(p['id'],{}).get('first',str(TODAY)))
     rows=list(dedup(known.values()))
     for p in rows:
         p['fresh']=p['id'] in {v['id'] for v in hits}
-    return dict(places=rows,attempted=len(jobs),matched=len(hits),date=str(TODAY),
+    return dict(anchors=True,places=rows,attempted=len(jobs),matched=len(hits),date=str(TODAY),
                 discovered=len(discovered),discoveryOK=bool(discovered))
 
 
@@ -319,7 +328,7 @@ def main():
         print('::warning::No new menu evidence. Serving retained and starter entries only.')
     data=json.dumps(report,ensure_ascii=False)
     CACHE.parent.mkdir(exist_ok=True)
-    CACHE.write_text(data)
+    CACHE.write_text(json.dumps(dict(report,directory=new or previous.get('directory',[])),ensure_ascii=False))
     OUT.write_text(data)
     summary=f"Checked {report['attempted']} sites, found menu evidence at {report['matched']}. Catalog size {len(report['places'])}."
     print(summary)

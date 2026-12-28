@@ -2,7 +2,7 @@
 
 [Open the dinner planner](https://auser.github.io/table-for-two/) · [Refresh history](https://github.com/auser/table-for-two/actions/workflows/pages.yml)
 
-A Bay Area restaurant finder with weekly menu collection and browser-local comparison. Filter by cuisine and city, select **View order** to check the source and read a kitchen request, then record ingredient and shared-equipment answers separately. **Pick for me** skips recorded refusals, archived places and requests that conflict with the active profile. It can still suggest unconfirmed dishes.
+A Bay Area restaurant finder with twice-weekly menu collection and browser-local comparison. Filter by cuisine and city, select **View order** to check the source and read a kitchen request, then record ingredient and shared-equipment answers separately. **Pick for me** skips recorded refusals, archived places and requests that conflict with the active profile. It can still suggest unconfirmed dishes.
 
 ## Privacy and food lists
 
@@ -18,7 +18,7 @@ Keep real lists outside the repository. **Forget this list** removes the importe
 
 ## Discovery and limitations
 
-A GitHub Actions job runs on pushes to main, on manual dispatch and Thursdays at 14:27 UTC. It queries OpenStreetMap via Overpass for restaurants tagged Japanese, sushi, Thai or Vietnamese with websites. It limits discovery to selected San Francisco and Peninsula cities. It checks the starter set plus up to 36 other sites per run, rotating weekly. Sites without usable location or cuisine tags may be missed. The collector respects robots rules, reads ordinary HTML and text PDFs and follows up to two same-site menu links. It skips errors, private networks, unsupported URLs, scans and JavaScript-only menus. It needs no paid keys.
+A GitHub Actions job runs on pushes to main, on manual dispatch and Mondays and Thursdays at 14:27 UTC. It queries OpenStreetMap via Overpass for restaurants tagged Japanese, sushi, Thai or Vietnamese with websites. It limits discovery to selected San Francisco and Peninsula cities. It checks the starter set plus up to 36 other sites per run, rotating each run date. Sites without usable location or cuisine tags may be missed. The collector respects robots rules, reads ordinary HTML and text PDFs and follows up to two same-site menu links. It skips errors, private networks, unsupported URLs, scans and JavaScript-only menus. It needs no paid keys.
 
 The collector recognizes five request types across four cuisines. It keeps one example per place and a short excerpt that may include adjacent dishes. Results are leads. The offline starter data includes menu summaries and proposed requests. Saved menu evidence may be retained for up to 90 days when the Actions cache is available. A failed refresh falls back to dated starters and available cached evidence. Newly discovered matches are tagged **Auto-discovered**. An empty discovery result can mean the service was unavailable.
 

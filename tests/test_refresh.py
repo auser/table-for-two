@@ -56,3 +56,12 @@ class RefreshTests(unittest.TestCase):
         row=r.dishes('18 - Chicken Noodle Soup\n20 - Rare Beef Noodle Soup',3)
         self.assertNotIn('Beef',row['pho'])
         self.assertFalse(r.dishes('Tuna, salmon, white fish sashimi in salad',2,self.rows[3]))
+
+    def test_directory_outage_rechecks_known_places(self):
+        old=dict(self.rows[0],id='osmn25',fresh=True,checked=str(r.TODAY))
+        seen=[]
+        report=r.build([],dict(places=[old]),[],lambda p:seen.append(p['id']))
+        self.assertEqual(seen,['osmn25'])
+        self.assertFalse(report['discoveryOK'])
+        self.assertEqual(report['places'][0]['id'],old['id'])
+        self.assertFalse(report['places'][0]['fresh'])

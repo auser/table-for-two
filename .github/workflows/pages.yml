@@ -2,7 +2,7 @@ name: Refresh menus and publish
 on:
   workflow_dispatch:
   schedule:
-    - cron: '27 14 * * 4'
+    - cron: '27 14 * * 1,4'
   push:
     branches: [main]
 concurrency:
@@ -29,8 +29,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache
-          key: menus-v2-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: menus-v2-
+          key: menus-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: menus-v1-
       - name: Discover Bay Area restaurants and collect menu evidence
         run: python3 tools/refresh.py
       - uses: actions/upload-pages-artifact@v4
