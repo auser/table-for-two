@@ -136,3 +136,31 @@ test('a pending rate-limited site is retried, and changing the search drops late
  assert.equal(rows[0].dish,undefined);
  assert.equal(get('liveStatus').textContent,'');
 });
+
+test('documents and alternate listings stay review only, even with detailed descriptions',()=>{
+ for(const kind of ['ocr','pdf','linked']){
+   const [item]=Live.decode({pages:[{kind,page:2,source:'https://example.org/dinner.pdf',
+     text:'Salmon roll $14\nWith cucumber and rice'}]},'Example');
+   assert(item.uncertain);
+   if(kind!=='linked')assert.match(item.source,/#page=2$/);
+   const group=party.compare(item,[party.profile({avoid:'dairy'},'guest')]);
+   assert.equal(group.leads,0);
+   assert.equal(group.items[0].sourceLabel,item.sourceLabel);
+ }
+});
+test('menu titles retain descriptions before standalone prices and include allergen evidence',()=>{
+ const items=Live.decode({pages:[{text:'### Chicken Karaage\nFried chicken with milk\n$12.00\nTofu roll\nRice with peanuts\n$10.00',source:'https://example.org/menu'}]});
+ assert.deepEqual(items.map(i=>i.dish),['Chicken Karaage','Tofu roll']);
+ assert.equal(party.check(items[0],party.profile({avoid:'dairy'},'guest')).level,2);
+ assert.match(items[1].evidence,/peanuts/);
+ assert.doesNotMatch(items[0].evidence,/peanuts/);
+});
+test('structured menu data wins over duplicate scans and marketing headings do not count',()=>{
+ const source='https://example.org';
+ const [item]=Live.decode({pages:[{source,kind:'ocr',text:'Salmon roll 12'},
+   {source,text:'',items:[['Salmon roll','Salmon with rice and sesame']]}]});
+ assert.equal(item.uncertain,false);
+ assert.match(item.evidence,/sesame/);
+ assert.throws(()=>Live.decode({pages:[{source,text:'### What makes sushi different?\nFresh fish from the coast\n### Premium Ingredients\nFresh seafood and Japanese cuisine'}]}),{reason:'noItems'});
+ assert.throws(()=>Live.decode({pages:[],reasons:['policy']}),{reason:'policy'});
+});

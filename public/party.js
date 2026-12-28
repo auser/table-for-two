@@ -112,7 +112,7 @@ const Party = (() => {
     return {item,level,conflict,questions:[...new Set(questions)],hits:evaluation.hits};
   }
   function compare(place,people,wanted=[]){
-    const items=[{dish:place.dish,uncertain:place.uncertain,type:place.type,evidence:place.evidence,source:place.source||place.url,checked:place.checked},...(place.options||[])];
+    const items=[{dish:place.dish,uncertain:place.uncertain,sourceLabel:place.sourceLabel,type:place.type,evidence:place.evidence,source:place.source||place.url,checked:place.checked},...(place.options||[])];
     const diners=people.filter(p=>p.active).map(person=>{
       const choices=items.map(item=>{
         const result=check(item,person);

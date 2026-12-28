@@ -90,7 +90,7 @@ function groupDetails(p){
      (choices.length>1?'<details><summary>Other dishes ('+(choices.length-1)+')</summary>'+choices.slice(1).map(row).join('')+'</details>':'')+
      (person.allergies||person.contact==='avoid'?'<p class="small">Check separate utensils, equipment and cooking oil.</p>':'')+'</section>';
  }).join('');
- const menu=group.items.map(item=>'<div class="option"><b>'+esc(item.dish)+'</b><p>'+esc(item.evidence||'No description')+'</p><span class="muted small">'+esc(item.checked||'User entry')+'</span> '+(item.source?'<a class="small" target="_blank" rel="noopener noreferrer" href="'+esc(item.source)+'">Source</a>':'')+'</div>').join('');
- return (info?'<h3>Dish ideas by diner</h3>'+info:'')+'<details '+(!info?'open':'')+'><summary>Menu evidence ('+group.items.length+')</summary>'+menu+'</details>'+
+ const menu=group.items.map(item=>'<div class="option"><b>'+esc(item.dish)+'</b><p>'+esc(item.evidence||'No description')+'</p><span class="muted small">'+esc([item.sourceLabel,item.uncertain?'Review only':'',item.checked||'User entry'].filter(Boolean).join(' · '))+'</span> '+(item.source?'<a class="small" target="_blank" rel="noopener noreferrer" href="'+esc(item.source)+'">Source</a>':'')+'</div>').join('');
+ return (info?(p.reviewOnly?'<h3>Questions by diner</h3>':'<h3>Dish ideas by diner</h3>')+info:'')+'<details '+(!info||p.reviewOnly?'open':'')+'><summary>Menu evidence ('+group.items.length+')</summary>'+menu+'</details>'+
  '<p class="small muted">Short excerpts can omit ingredients or include nearby items. Check every recipe and shared surface with the kitchen.</p>';
 }

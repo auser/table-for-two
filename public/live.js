@@ -108,36 +108,49 @@ const Live = (() => {
  // an arbitrary sentence containing a food word into a suggested dish.
  const foods=/\b(edamame|ceviche|seafood|octopus|scallops?|carpaccio|gyoza|squid|prawns?|crab|tempura|katsu|yakisoba|oysters?|salmon|sake sashimi|sashimi|nigiri|maki|rolls?|teriyaki|chicken|pho|tofu|rice|curry|pad thai|pad see ew|satay|som tum|soba|udon|ramen|yakitori|tuna|beef|pork|steak|shrimp|prawns?|salad|noodles?|dumplings?|wings|soup|burger|sandwich|tacos?|burrito|pizza|margherita|lasagna|pasta|spaghetti|ravioli|risotto|falafel|shawarma|hummus|paneer|biryani|masala|kebab|omelet|avocado toast|pancakes?|waffles?|fish|lentils|potatoes|vegetables|cauliflower|broccoli|eggplant|mushrooms?)\b/;
  const price=/(?:[$£€¥₹]\s*\d+(?:[.,]\d{1,2})?|\d+[.,]\d{2}\b|\d+\s*(?:€|円|kr\b|USD|CAD|GBP|THB))/i;
- const justPrice=s=>!!s&&price.test(s)&&!s.replace(price,'').trim();
- const junk=/checkout|cart|loading|subtotal|total due|pickup time|sign up|add on|recommended with|^any |^all |https?:|www\.|all rights|copyright|hours|reservations?|cookie|privacy|call us|order online|sign in|add to cart|gift card|open daily|delivery|contact us|join us|directions|newsletter|welcome|our story|about us|read more|download|click here|^title:|^url source:|menu$|best in|^we |^our |^at |^located |^try our/i;
+ const justPrice=s=>!!s&&price.test(s)&&!s.replace(price,'').replace(/\+$/,'').trim();
+ const junk=/^categories$|^premium ingredients$|^fresh .+ cuisine$|^explore |^discover |^skip to |^get our |^order now|pickup in |restaurant in |what makes |our mission|checkout|cart|loading|subtotal|total due|pickup time|sign up|add on|recommended with|^any |^all |https?:|www\.|all rights|copyright|hours|reservations?|cookie|privacy|call us|order online|sign in|add to cart|gift card|open daily|delivery|contact us|join us|directions|newsletter|welcome|our story|about us|read more|download|click here|^title:|^url source:|menu$|best in|^we |^our |^at |^located |^try our/i;
  function extract(text,source,name=''){
    const lines=text.slice(0,220000).replace(/^#{2,6}[ \t]*\r?\n/gm,'### ').split('\n').map(l=>({
      heading:/^#{2,6}\s|^\*\*/.test(l.trim()),
      value:l.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1')
         .replace(/[#*_>|~]/g,' ').replace(/\s+/g,' ').trim()
    })).filter(l=>l.value&&!/^[-=]+$/.test(l.value));
+   // Some ordering systems put the price after the description. Bind
+   // all three lines before looking for a price adjacent to a title.
+   for(let i=0;i+2<lines.length;i++){
+     const title=lines[i],description=lines[i+1],cost=lines[i+2];
+     if(!justPrice(cost.value)||description.heading||price.test(description.value)||price.test(title.value))continue;
+     if(!title.heading&&i&&!justPrice(lines[i-1].value)&&!lines[i-1].heading&&!/^(list|categories)$/i.test(lines[i-1].value))continue;
+     if((!title.heading&&!/^\p{Lu}/u.test(title.value))||title.value.length>72||description.value.length<8||junk.test(title.value))continue;
+     title.description=description.value;
+     description.skip=cost.skip=true;
+   }
    const results=[],seen=new Set();
    for(let i=0;i<lines.length&&results.length<45;i++){
-     const {value,heading}=lines[i];
-     if(value.length>200||junk.test(value)||!/\p{L}{2}/u.test(value)||norm(value)===norm(name))continue;
+     const {value,heading,description,skip}=lines[i];
+     if(skip)continue;
+     if(value.length>200||/^\(.*\)$/.test(value)||junk.test(value)||!/\p{L}{2}/u.test(value)||norm(value)===norm(name))continue;
      const next=lines[i+1],priced=price.test(value),nearPrice=justPrice(next?.value);
      const recognized=foods.test(norm(value));
-     const described=heading&&next&&!next.heading&&next.value.length>14&&foods.test(norm(next.value));
-     if(!priced&&!nearPrice&&!((recognized||described)&&heading&&value.length<76))continue;
+     const described=!!description||heading&&next&&!next.heading&&next.value.length>14&&foods.test(norm(next.value));
+     if(!heading&&nearPrice&&(/[,;]|^\(|\b(toppings|served|includes|based broth)\b/i.test(value)||value.length>72))continue;
+     if(!description&&!priced&&!nearPrice&&!((recognized||described)&&heading&&value.length<76))continue;
      if(!recognized&&!described&&!priced&&!nearPrice)continue;
      if(!recognized&&!heading&&/^[a-z]/.test(value))continue;
      if(!heading&&!recognized&&!described&&!nearPrice&&!/[^ -~]/.test(value))continue;
-     if(heading&&!priced&&!nearPrice&&(!next||next.heading||next.value.length<10))continue;
+     if(heading&&!description&&!priced&&!nearPrice&&(!next||next.heading||price.test(next.value)||next.value.length<10||
+       /^(tempura|noodle[s]?|sashimi|maki|nigiri|rolls?|rice|ramen|sushi|salads?|appetizers?|soups?|udon|entrees?|sides?|drinks?)$/i.test(value)))continue;
      const dish=value.replace(price,'').replace(/^\s*\d+[.)]\s*|^[\s–-]+|[\s–-]+$/g,'').trim().slice(0,85);
      if((!heading&&dish.split(/ +/).length>11&&!/[,;–]/.test(dish))||!/\p{L}{2}/u.test(dish)||seen.has(norm(dish))||/^(add |extra |choose |from |starting |regular$|large$|small$|price|side of |water$)/i.test(dish))continue;
      seen.add(norm(dish));
-     let evidence=value;
+     let evidence=description?value+' · '+description:value;
      const first=i+(nearPrice?2:1);
-     let detail=false;
-     for(let j=first;j<first+6&&j<lines.length;j++){
+     let detail=!!description;
+     for(let j=first;!description&&j<first+6&&j<lines.length;j++){
        const {value:part,heading:header}=lines[j];
        // Stop before the next heading, item price or navigation line.
-       if(header||(price.test(part)&&(!heading||j>first||justPrice(part)))||junk.test(part.replace(/^our /i,''))||part.length>320)break;
+       if(lines[j].description||header||(price.test(part)&&(!heading||j>first||justPrice(part)))||junk.test(part.replace(/^our /i,''))||part.length>320)break;
        if(justPrice(lines[j+1]?.value)&&!/[,;]|^[a-z]/.test(part))break;
        if(j===first&&!heading&&part.split(/\s+/).length<4&&!/[,;]|^(?:with|contains|served|includes) /i.test(part))break;
        if(j>first&&!/^[a-z0-9&]/.test(part)&&!/[,&/]$/.test(evidence))break;
@@ -146,7 +159,7 @@ const Live = (() => {
      }
      const missingContext=!detail&&!/[,;]|\b(?:with|served|includes|contains)\b/i.test(value);
      results.push({dish,evidence,source,type:'other',checked:new Date().toISOString().slice(0,10),
-       uncertain:!recognized||missingContext||evidence.length>=320});
+       uncertain:!recognized||missingContext||(!description&&!priced&&!nearPrice&&value===value.toUpperCase())||evidence.length>=320});
    }
    return results.sort((a,b)=>Number(a.uncertain)-Number(b.uncertain));
  }
@@ -157,22 +170,64 @@ const Live = (() => {
    const res=await request('https://r.jina.ai/'+url,signal,19000);
    return (await res.text()).slice(0,220000);
  }
+ // Documents and ordering listings are evidence for manual review. They
+ // never supply an accepted ingredient or a positive kitchen confirmation.
+ function decode(data,name){
+   const dishes=new Map(),today=new Date().toISOString().slice(0,10);
+   for(const page of data.pages||[]){
+     const url=website(page.source);
+     if(!url||typeof page.text!=='string')continue;
+     const kind=page.kind||'html';
+     const document=kind==='pdf'||kind==='ocr';
+     const source=url+(document&&Number.isInteger(page.page)?'#page='+page.page:'');
+     const label=({ocr:'AI scan · verify text',pdf:'PDF · verify layout',linked:'Alternate listing',html:'Website'})[kind]||'Other source';
+     const add=item=>{
+       const key=norm(item.dish);
+       if(!key)return;
+       const candidate={...item,source,sourceLabel:label+(document&&page.page?' · p. '+page.page:''),
+         uncertain:!!(item.uncertain||page.review||kind!=='html')};
+       const old=dishes.get(key);
+       if(!old||old.uncertain&&!candidate.uncertain)dishes.set(key,candidate);
+     };
+     for(const [dish,description] of page.items||[]){
+       if(!dish||!description||!foods.test(norm(dish+' '+description)))continue;
+       add({dish,evidence:dish+' · '+description,type:'other',checked:today,uncertain:description.length<10});
+     }
+     const lines=page.text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+     const prices=lines.filter(x=>price.test(x)).length;
+     for(const item of extract(page.text,source,name)){
+       if(!document&&!prices&&!page.items?.length&&item.uncertain)continue;
+       if(!foods.test(norm(item.dish+' '+item.evidence))&&!prices)continue;
+       add(item);
+     }
+     // Some menus use whole-dollar prices, omit currency symbols, or list
+     // unpriced dishes with ingredients in parentheses. Keep exact lines.
+     for(const [index,line] of lines.entries()){
+       if(/^\(|^\*?contains\b|^consuming\b/i.test(line)||line.length>140||junk.test(line)||!foods.test(norm(line)))continue;
+       if(!/\s\d{1,3}(?:[.,]\d{1,2})?\s*$/.test(line)&&!/^.{3,58}\s*\([^)]{4,80}\)$/.test(line))continue;
+       if(/^(?:served|includes|contains|with|choice|add|\d+\s*for)\b/i.test(line)||price.test(line))continue;
+       if(document&&/(?:\.\s*){2,}\d+\s+\p{Lu}/u.test(line))continue;
+       const dish=line.replace(/^[#*\s]+|\s+\d{1,3}(?:[.,]\d{1,2})?$/g,'').replace(/(?:\.\s*){2,}$/,'').trim();
+       const after=lines[index+1]||'';
+       const detail=document&&after.length>7&&after.length<155&&!junk.test(after)&&!price.test(after)&&
+         !/\d\s*$|^#{1,6}|(?:\.\s*){2,}/.test(after)&&after!==after.toUpperCase();
+       if(dish.length>=3)add({dish,evidence:detail?line+' · '+after:line,type:'other',checked:today,uncertain:true});
+     }
+   }
+   if(!dishes.size){
+     const reasons=data.reasons||[];
+     const code=['identity','timeout','document','size','policy'].find(x=>reasons.includes(x))||
+       (data.pages?.length?'noItems':reasons.includes('empty')?'empty':'unavailable');
+     throw Object.assign(Error('No readable menu rows'),{reason:code});
+   }
+   return [...dishes.values()].sort((a,b)=>Number(a.uncertain)-Number(b.uncertain)).slice(0,45);
+ }
  async function check(p,signal){
    if(!website(p.url))throw Error('Missing website');
-   return cached('menu/'+p.url,signal,async()=>{
+   return cached('menu/'+p.id+'/'+p.url,signal,async()=>{
      if(p.point){
-       const data=await (await request(api+p.point+'&id='+p.id.slice(3),signal,33000)).json();
-       const items=[],seen=new Set();
-       for(const page of data.pages||[]){
-         const url=website(page.source);
-         if(!url)continue;
-         for(const dish of extract(page.text,url,p.name)){
-           if(seen.has(norm(dish.dish)))continue;
-           seen.add(norm(dish.dish));items.push(dish);
-         }
-       }
-       if(!items.length)throw Error('No readable menu rows');
-       return items.sort((a,b)=>Number(a.uncertain)-Number(b.uncertain)).slice(0,45);
+       const data=await (await request(api+p.point+'&reader=2&id='+p.id.slice(3),signal,50000)).json();
+       return decode(data,p.name);
      }
      const first=await read(p.url,signal);
      let items=extract(first,p.url,p.name);
@@ -194,6 +249,6 @@ const Live = (() => {
    const score=p=>Number(sushi&&(p.cuisine===2||/\bsushi\b/i.test(p.name)))*10+Number(p.direct)*3+Number(p.cuisine!==4)+Number(q.text.length&&q.text.every(t=>norm(p.kind+' '+p.name).includes(t)))*6;
    return desired.filter(p=>p.unread).sort((a,b)=>score(b)-score(a)||a.km-b.km);
  }
- return {cities,nearby,check,prioritize,restaurants,menuLink,website,extract};
+ return {cities,nearby,check,decode,prioritize,restaurants,menuLink,website,extract};
 })();
 if(typeof module!=='undefined')module.exports=Live;

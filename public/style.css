@@ -94,3 +94,8 @@ label.entry{display:block;font-size:.93rem;font-weight:600;margin-top:14px}.entr
 
 #scanProgress{width:100%;height:8px;display:block;margin:10px 0 0;accent-color:#254736}
 #scanProgress[hidden]{display:none}
+#scanDetails{margin-top:12px;font-size:.92rem}
+#scanDetails summary{cursor:pointer;color:var(--green,#245442);font-weight:650}
+#scanRows{display:grid;gap:6px;max-height:20rem;overflow:auto;padding:4px}
+#scanRows button{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;text-align:left;padding:10px 14px;overflow-wrap:anywhere;min-width:0}
+#scanRows .small{font-weight:400}

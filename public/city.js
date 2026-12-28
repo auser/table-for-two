@@ -30,7 +30,7 @@ function leaveCity(){
  clearDiscovery();
  areaSearch=null;shortcuts();
  $('cityOptions').hidden=$('moreCity').hidden=$('returnHome').hidden=true;
- $('where').hidden=false;$('scanProgress').hidden=true;
+ $('where').hidden=false;$('scanProgress').hidden=$('scanDetails').hidden=true;
  cityStatus('');
 }
 async function runCity(fn){
@@ -51,10 +51,33 @@ async function runCity(fn){
 function nextRows(){
  return Live.prioritize(areaSearch.rows,category,query()).filter(p=>!p.tried);
 }
+const menuReasons={
+ identity:'Could not verify the location on another site.',
+ timeout:'The menu took too long to load.',
+ document:'Could not read the menu document.',
+ policy:'Could not confirm permission for automated access.',
+ size:'A menu file exceeded the size limit.',
+ empty:'No page text was available.',
+ noItems:'Page found, but no menu items identified.',
+ unavailable:'Could not retrieve the menu.'
+};
+function showSources(checked){
+ const box=$('scanDetails');
+ box.hidden=!checked.length;
+ const review=checked.filter(p=>p.reviewOnly).length,unavailable=checked.filter(p=>p.unread).length;
+ $('scanSummary').textContent='Menu sources · '+(checked.length-unavailable-review)+' with details · '+review+' review only · '+unavailable+' unavailable';
+ if(!box.open)return;
+ const status=p=>p.unread?p.note:p.reviewOnly?'Review only':'With details';
+ $('scanRows').innerHTML=checked.map(p=>{
+   const sources=p.unread?'':[...new Set([p,...(p.options||[])].map(x=>(x.sourceLabel||'Website').split(' · ')[0]))].join(', ')+' · ';
+   return '<button class="outline" data-check="'+esc(p.id)+'"><span>'+esc(p.name)+'</span><span class="small muted">'+esc(sources+status(p))+'</span></button>';
+ }).join('');
+}
 function progress(){
  if(!areaSearch)return;
  const {rows,city,km,paused}=areaSearch;
  const checked=rows.filter(p=>p.tried),found=checked.filter(p=>!p.unread).length;
+ showSources(checked);
  const remaining=nextRows().length;
  $('moreCity').hidden=!!task||!remaining;
  $('moreCity').textContent=paused?'Resume search':'Search remaining';
@@ -85,7 +108,9 @@ async function batch(signal,list){
      try{
        const [lead,...options]=await Live.check(p,signal);
        signal.throwIfAborted();
-       Object.assign(p,lead,{options,unread:false,fresh:true,note:'Extracted from a public page. Verify the dish, location, ingredients and preparation with the kitchen.'});
+       const reviewOnly=[lead,...options].every(item=>item.uncertain);
+       Object.assign(p,lead,{options,unread:false,fresh:true,reviewOnly,note:reviewOnly?
+         'Review only. Confirm the location, dish and original menu text. These items have been excluded from recommendations.':'Extracted from a public page. Verify the dish, location, ingredients and preparation with the kitchen.'});
      }catch(e){
        signal.throwIfAborted();
        if(e.retryAfter){
@@ -93,7 +118,7 @@ async function batch(signal,list){
          retryAt=Math.max(retryAt,Date.now()+e.retryAfter);
          break;
        }
-       p.dish='Menu unavailable';p.note='Could not identify menu items. The website may be blocked, image-only or missing a menu. Contact the restaurant.';
+       p.dish='Menu unavailable';p.note=menuReasons[e.reason]||(e.name==='TimeoutError'?menuReasons.timeout:menuReasons.unavailable);
      }
      p.tried=true;
      remember(p);
@@ -178,6 +203,13 @@ async function selectLocation(city,signal,main=false){
  await scanMenus(signal);
 }
 function initCity(){
+ $('scanDetails').ontoggle=()=>{if(areaSearch)showSources(areaSearch.rows.filter(p=>p.tried))};
+ $('scanRows').onclick=e=>{
+   const id=e.target.closest('[data-check]')?.dataset.check;
+   if(!id||!areaSearch)return;
+   const place=catalog().find(p=>p.id===id);
+   if(place)detail(place);
+ };
  shortcuts();
  $('quickCities').onclick=e=>{
    const button=e.target.closest('[data-center]');if(!button)return;

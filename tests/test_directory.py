@@ -29,3 +29,42 @@ class DirectoryTests(unittest.TestCase):
         text,_=d.refresh.extract('https://example.org','text/html',b'<h3>Chicken satay</h3><p>With peanut sauce</p>',headings=True)
         self.assertIn('###',text)
 
+
+    def test_links_and_structured_menu_data(self):
+        body=b'''<a href="/food-1">Our Menu</a><a href="https://order.toasttab.com/store/x">Order Now</a>
+        <a href="https://unknown.org/menu">Order</a><img alt="Dinner Menu" src="/image.jpg">
+        <iframe src="/food.pdf"></iframe><a href="/order-san-jose">Order San Jose</a>
+        <script type="application/ld+json">{"@graph":[{"@type":"MenuItem","name":"Tofu","description":"With soy sauce"}]}</script>'''
+        _,items,links=d.sources.parse('https://example.org/',body,'Palo Alto')
+        self.assertEqual(items,[('Tofu','With soy sauce')])
+        self.assertEqual(set(links),{'https://example.org/food-1','https://order.toasttab.com/store/x',
+                                    'https://example.org/image.jpg','https://example.org/food.pdf'})
+
+    def test_location_specific_partner_and_document(self):
+        root='https://example.org/'
+        def fetch(url,requester):
+            if url==root:
+                return url,'text/html',b'<a href="https://order.toasttab.com/order/wrong">Order</a><a href="https://order.toasttab.com/order/right">Order</a><img alt="Menu" src="/menu.jpg">'
+            if url.endswith('jpg'):return url,'image/jpeg',b'image'
+            return url,'text/html',b'Example Sushi '+(b'250 Main Street' if url.endswith('right') else b'420 Main Street')
+        with patch.object(d.refresh,'fetch',side_effect=fetch),patch.object(d,'documents',return_value=[dict(kind='ocr',page=1,text='Salmon roll 12')]):
+            result=d.expanded(root,1,"Example's Sushi",'250','','',())
+        self.assertIn('identity',result['reasons'])
+        self.assertEqual({p['kind'] for p in result['pages'] if p['review']},{'linked','ocr'})
+        self.assertFalse(any('wrong' in p['source'] for p in result['pages']))
+
+    def test_vision_on_menu_photo_and_scanned_pdf(self):
+        import os
+        model=os.getenv('MENU_TEST_TESSDATA')
+        if not model:self.skipTest('Set MENU_TEST_TESSDATA to the directory containing eng.traineddata')
+        import io
+        from PIL import Image, ImageDraw, ImageFont
+        from tools.menu_vision import read
+        image=Image.new('RGB',(700,180),'white')
+        ImageDraw.Draw(image).text((40,50),'Chicken Teriyaki 14',fill='black',font=ImageFont.load_default(size=46))
+        for fmt in ['PNG','JPEG','WEBP','PDF']:
+            buf=io.BytesIO()
+            image.save(buf,format=fmt)
+            result=read(buf.getvalue(),model)
+            self.assertEqual(result[0]['kind'],'ocr')
+            self.assertIn('Chicken',result[0]['text'])

@@ -32,6 +32,9 @@
 <div class="cityBar"><select hidden aria-label="Choose city" id="cityOptions"></select><span id="liveStatus" role="status"></span>
 <button hidden id="stopCity" class="outline">Stop</button><button hidden id="moreCity" class="primary">Resume search</button><button hidden id="returnHome" class="outline">Back to Bay Area</button></div>
 <progress id="scanProgress" aria-label="Menu search progress" hidden></progress>
+<details hidden id="scanDetails"><summary id="scanSummary">Menu sources</summary>
+<p class="small muted">Open a restaurant to check its sources. Scans, PDFs and alternate listings can miss ingredients or refer to another location. Review-only dishes are excluded from recommendations.</p>
+<div id="scanRows"></div></details>
 <div id="rankStatus" role="status" hidden></div>
 </section>
 <div class="tools"><div id="chips"></div></div>
