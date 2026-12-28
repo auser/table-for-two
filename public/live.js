@@ -101,12 +101,12 @@ const Live = (() => {
  }
  // English food names and priced menu rows in other languages. Do not turn
  // an arbitrary sentence containing a food word into a suggested dish.
- const foods=/\b(salmon|sake sashimi|sashimi|nigiri|maki|rolls?|teriyaki|chicken|pho|tofu|rice|curry|pad thai|pad see ew|satay|som tum|soba|udon|ramen|yakitori|tuna|beef|pork|steak|shrimp|prawns?|salad|noodles?|dumplings?|wings|soup|burger|sandwich|tacos?|burrito|pizza|margherita|lasagna|pasta|spaghetti|ravioli|risotto|falafel|shawarma|hummus|paneer|biryani|masala|kebab|omelet|avocado toast|pancakes?|waffles?|fish|lentils|potatoes|vegetables|cauliflower|broccoli|eggplant|mushrooms?)\b/;
+ const foods=/\b(edamame|ceviche|seafood|octopus|scallops?|carpaccio|gyoza|squid|prawns?|crab|tempura|katsu|yakisoba|oysters?|salmon|sake sashimi|sashimi|nigiri|maki|rolls?|teriyaki|chicken|pho|tofu|rice|curry|pad thai|pad see ew|satay|som tum|soba|udon|ramen|yakitori|tuna|beef|pork|steak|shrimp|prawns?|salad|noodles?|dumplings?|wings|soup|burger|sandwich|tacos?|burrito|pizza|margherita|lasagna|pasta|spaghetti|ravioli|risotto|falafel|shawarma|hummus|paneer|biryani|masala|kebab|omelet|avocado toast|pancakes?|waffles?|fish|lentils|potatoes|vegetables|cauliflower|broccoli|eggplant|mushrooms?)\b/;
  const price=/(?:[$£€¥₹]\s*\d+(?:[.,]\d{1,2})?|\d+[.,]\d{2}\b|\d+\s*(?:€|円|kr\b|USD|CAD|GBP|THB))/i;
  const justPrice=s=>!!s&&price.test(s)&&!s.replace(price,'').trim();
- const junk=/https?:|www\.|all rights|copyright|hours|reservations?|cookie|privacy|call us|order online|sign in|add to cart|gift card|open daily|delivery|contact us|join us|directions|newsletter|welcome|our story|about us|read more|download|click here|^title:|^url source:|menu$|best in|^we |^our |^at |^located |^try our/i;
+ const junk=/checkout|cart|loading|subtotal|total due|pickup time|sign up|add on|recommended with|^any |^all |https?:|www\.|all rights|copyright|hours|reservations?|cookie|privacy|call us|order online|sign in|add to cart|gift card|open daily|delivery|contact us|join us|directions|newsletter|welcome|our story|about us|read more|download|click here|^title:|^url source:|menu$|best in|^we |^our |^at |^located |^try our/i;
  function extract(text,source,name=''){
-   const lines=text.slice(0,220000).split('\n').map(l=>({
+   const lines=text.slice(0,220000).replace(/^#{2,6}[ \t]*\r?\n/gm,'### ').split('\n').map(l=>({
      heading:/^#{2,6}\s|^\*\*/.test(l.trim()),
      value:l.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1')
         .replace(/[#*_>|~]/g,' ').replace(/\s+/g,' ').trim()
@@ -120,9 +120,11 @@ const Live = (() => {
      const described=heading&&next&&!next.heading&&next.value.length>14&&foods.test(norm(next.value));
      if(!priced&&!nearPrice&&!((recognized||described)&&heading&&value.length<76))continue;
      if(!recognized&&!described&&!priced&&!nearPrice)continue;
+     if(!recognized&&!heading&&/^[a-z]/.test(value))continue;
+     if(!heading&&!recognized&&!described&&!nearPrice&&!/[^ -~]/.test(value))continue;
      if(heading&&!priced&&!nearPrice&&(!next||next.heading||next.value.length<10))continue;
      const dish=value.replace(price,'').replace(/^\s*\d+[.)]\s*|^[\s–-]+|[\s–-]+$/g,'').trim().slice(0,85);
-     if(!/\p{L}{2}/u.test(dish)||seen.has(norm(dish))||/^(add |extra |choose |from |starting |regular$|large$|small$|price|side of |water$)/i.test(dish))continue;
+     if((!heading&&dish.split(/ +/).length>11&&!/[,;–]/.test(dish))||!/\p{L}{2}/u.test(dish)||seen.has(norm(dish))||/^(add |extra |choose |from |starting |regular$|large$|small$|price|side of |water$)/i.test(dish))continue;
      seen.add(norm(dish));
      let evidence=value;
      const first=i+(nearPrice?2:1);
@@ -130,9 +132,9 @@ const Live = (() => {
      for(let j=first;j<first+6&&j<lines.length;j++){
        const {value:part,heading:header}=lines[j];
        // Stop before the next heading, item price or navigation line.
-       if(header||price.test(part)||junk.test(part.replace(/^our /i,''))||part.length>320)break;
+       if(header||(price.test(part)&&(!heading||j>first||justPrice(part)))||junk.test(part.replace(/^our /i,''))||part.length>320)break;
        if(justPrice(lines[j+1]?.value)&&!/[,;]|^[a-z]/.test(part))break;
-       if(j===first&&part.split(/\s+/).length<4&&!/[,;]|^(?:with|contains|served|includes) /i.test(part))break;
+       if(j===first&&!heading&&part.split(/\s+/).length<4&&!/[,;]|^(?:with|contains|served|includes) /i.test(part))break;
        if(j>first&&!/^[a-z0-9&]/.test(part)&&!/[,&/]$/.test(evidence))break;
        evidence+=(detail?' ':' · ')+part;detail=true;
        if(evidence.length>=320)break;

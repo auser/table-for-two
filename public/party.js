@@ -9,7 +9,7 @@ const Party = (() => {
     'tree nuts': 'tree nuts?|almonds?|walnuts?|cashews?|pecans?|pistachios?|hazelnuts?|macadamias?|brazil nuts?|pine nuts?|praline|marzipan',
     soy: 'soy|soya|soybeans?|tofu|miso|tempeh|edamame|shoyu|tamari|bean curd',
     sesame: 'sesame|tahini|benne|goma',
-    fish: 'fish|salmon|tuna|anchov(y|ies)|bonito|dashi|cod|halibut|trout|eel|yellowtail|tilapia|mackerel|sardines?|snapper|hamachi|unagi|saba|maguro',
+    fish: 'fish|salmon|tuna|anchov(y|ies)|albacore|amberjack|monkfish|bonito|dashi|cod|halibut|trout|eel|yellowtail|tilapia|mackerel|sardines?|snapper|hamachi|unagi|saba|maguro',
     shellfish: 'shellfish|shrimps?|prawns?|crabs?|lobsters?|clams?|mussels?|oysters?|scallops?|squid|calamari|octopus|crawfish|crayfish|krill',
     wheat: 'wheat|flour|spelt|semolina|bulgur|durum|farro|seitan|couscous|udon|panko|bread(ed)?|tempura|wonton|ramen',
     gluten: 'gluten|barley|rye|malt|beer',
@@ -29,10 +29,10 @@ const Party = (() => {
     'tree nuts':'pesto|nuts?|curry|baklava',
     gluten:'sauce|soy|noodles?|fried|pasta|dumplings?|wrap|bread|pizza|tortilla|burger',
     soy:'sauce|marinated|teriyaki|tare|ponzu|glaze',
-    fish:'broth|pho|stock|curry|soup|sushi|sashimi|caesar|kimchi',
+    fish:'seafood|broth|pho|stock|curry|soup|sushi|sashimi|caesar|kimchi',
     shellfish:'broth|seafood|curry|tempura|sushi|sashimi',
     sesame:'hummus|falafel|bun|dressing|za atar|sushi|bagel',
-    vegetarian:'stock|broth|soup|sauce|curry|pho|kimchi'
+    vegetarian:'seafood|stock|broth|soup|sauce|curry|pho|kimchi'
   };
   caution.wheat=caution.gluten;
   caution.vegan=caution.vegetarian+'|'+caution.dairy+'|'+caution.eggs;

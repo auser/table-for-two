@@ -69,3 +69,10 @@ test('Bay Area shortcuts prefer California and accept accents and abbreviations'
  }
  assert(!ctx.bayCenter('Santa Clara, Cuba'));
 });
+test('separate heading lines keep their own ingredients and ignore checkout totals',()=>{
+ const items=Live.extract('###\nGarden Salad\nsliced carrots in sesame dressing\n###\nSake Sashimi\nfresh sliced salmon\nCheckout\n$0.00\nLoading, please wait.\nView Cart 0 $0.00','https://example.org/menu');
+ assert.equal(items.length,2);
+ assert.match(items[0].evidence,/sesame/);
+ assert.doesNotMatch(items[0].evidence,/salmon/);
+ assert.match(items[1].evidence,/salmon/);
+});
