@@ -18,3 +18,13 @@ test('no positive ingredient matches without a list',()=>{
 test('named sauces do not grant broad soy permission',()=>{
  assert(analyze({type:'raw',evidence:'salmon with soy sauce'},{foods:{s:'Gluten-free soy sauce'}}).flags.includes('soy'));
 });
+test('bell pepper does not match pepper seasoning',()=>{
+ const r=analyze({type:'thai',evidence:'Salmon and bell pepper'},{foods:{s:'Pepper'}});
+ assert.deepEqual(r.hits,[]);
+ assert(r.flags.includes('bell pepper'));
+});
+test('separate coconut milk from the dairy warning without clearing the dish',()=>{
+ const r=analyze({type:'thai',evidence:'Salmon with coconut milk and curry'},profile);
+ assert(!r.dairy&&r.flags.includes('coconut')&&r.flags.includes('curry'));
+ assert(analyze({type:'thai',evidence:'Coconut milk, butter'},profile).dairy);
+});

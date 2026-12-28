@@ -29,8 +29,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache
-          key: menus-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: menus-v1-
+          key: menus-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: menus-v2-
       - name: Discover Bay Area restaurants and collect menu evidence
         run: python3 tools/refresh.py
       - uses: actions/upload-pages-artifact@v4

@@ -22,7 +22,7 @@ A GitHub Actions job runs on pushes to main, on manual dispatch and Thursdays at
 
 The collector recognizes five request types across four cuisines. It keeps one example per place and a short excerpt that may include adjacent dishes. Results are leads. The offline starter data includes menu summaries and proposed requests. Saved menu evidence may be retained for up to 90 days when the Actions cache is available. A failed refresh falls back to dated starters and available cached evidence. Newly discovered matches are tagged **Auto-discovered**. An empty discovery result can mean the service was unavailable.
 
-The comparison uses keyword and phrase matching, not complete ingredient extraction. **Food list matches** means some terms match the profile and the proposed request has its required entries. Other ingredients can still conflict. Dairy warnings can include negations and coconut milk. Missing words never establish safety. Confirm the exact recipe, sauces, stock, cooking fats and cross-contact directly with the kitchen on every visit.
+The comparison uses keyword and phrase matching, not complete ingredient extraction. **List matches without flags** requires matching terms, all required profile entries for the request and no detected warnings. Other ingredients can still conflict. Dairy warnings can include negations. Named plant milks still require verification. Missing words never establish safety. Confirm the exact recipe, sauces, stock, cooking fats and cross-contact directly with the kitchen on every visit.
 
 ## Run and deploy
 

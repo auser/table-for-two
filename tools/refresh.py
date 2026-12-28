@@ -133,7 +133,7 @@ def extract(url,mime,body):
     if body.startswith(b'%PDF-'):
         pdf=subprocess.run(['pdftotext','-f','1','-l','12','-layout','-','-'],input=body,
                            capture_output=True,timeout=12,check=True)
-        return pdf.stdout.decode('utf8','replace'),[]
+        return re.sub(r' {5,}', '\n', pdf.stdout.decode('utf8','replace')),[]
     if 'html' not in mime and not mime.startswith('text/plain'):
         return '',[]
     menu=Menu()
@@ -150,7 +150,34 @@ def extract(url,mime,body):
     return ' '.join(menu.parts),list(dict.fromkeys(matches))[:2]
 
 
-def dishes(text,cuisine):
+# Existing entries point to specific dishes. A different preparation must not
+# overwrite the reviewed excerpt just because it mentions the same protein.
+ANCHORS = {
+    'p0': r'salmon shioyaki|broiled salmon,? lightly salted',
+    'p1': r'emerald salmon|steamed salmon',
+    'p3': r'sashimi ippin',
+    'p4': r'^thigh \(salt / sauce\)|^chicken thigh \(salt',
+    'p6': r'chu.chee salmon|grilled salmon with chu.chee',
+    'p8': r'salmon shioyaki|grilled salmon,? lightly salted',
+    'p10': r'momo \(chicken thigh\)',
+    'p13': r'grilled salmon',
+}
+
+
+def excerpt(lines,j):
+    line=lines[j]
+    if len(line)<48:
+        for extra in lines[j+1:j+3]:
+            if re.fullmatch(r'\$?[0-9.]+',extra):
+                continue
+            if (len(extra)<160 and not re.search(r'^(?:[A-Z]?\d+[ .)-]|\(\d+\)|\$)|\$\d',extra)
+                    and re.search(r'^([Ss]erved |[Ww]ith |[Cc]hoose |[Cc]hoice |[Gg]rilled |[Ss]teamed |[Bb]roiled |[Ff]resh |[Ss]liced |[Ii]ncludes |[Ss]almon,|[Cc]hicken,|[a-z])',extra)):
+                line+=' '+extra
+            break
+    return ' '.join(compact(line).split()[:22])[:200]
+
+
+def dishes(text,cuisine,entry=None):
     """Capture short menu evidence, not full menus. Never infer a missing ingredient."""
     lines=[compact(t) for t in text.splitlines() if compact(t)]
     found={}
@@ -158,6 +185,14 @@ def dishes(text,cuisine):
         if len(line)>450:
             continue
         s=norm(line)
+        if entry and entry['id'] in ANCHORS:
+            if re.search(ANCHORS[entry['id']],s):
+                sample=excerpt(lines,j)
+                if 'salmon' in norm(sample) or entry['type']=='skewer':
+                    return {entry['type']:sample}
+            continue
+        if any(x in s for x in ('no substitution','combination platter','assorted skewers')):
+            continue
         kind=None
         if re.search(r'\b(pho ga|chicken pho|pho chicken|chicken noodle soup)\b',s) and cuisine==3 and 'pho you' not in s:
             kind='pho'
@@ -170,11 +205,12 @@ def dishes(text,cuisine):
                 kind='thai'
             elif cuisine!=3 and re.search('shioyaki|grilled|broiled|steamed|baked',s):
                 kind='grill'
-        if kind and kind not in found:
-            # Adjacent description may include other items. Treat as context only.
-            more=lines[j+1:j+3] if len(line)<55 else []
-            snippet=compact(' '.join([line]+more))
-            found[kind]=' '.join(snippet.split()[:22])[:200]
+        if kind:
+            sample=excerpt(lines,j)
+            def score(value):
+                return (bool(re.search('fried|salad|teriyaki|marinated|spicy|combo',norm(value))),len(value))
+            if kind not in found or score(sample)<score(found[kind]):
+                found[kind]=sample
     return found
 
 
@@ -222,15 +258,15 @@ def inspect_place(p):
             text,links=extract(source,mime,body)
             if url==p['url']:
                 urls.extend(links)
-            items=dishes(text,p['cuisine'])
+            items=dishes(text,p['cuisine'],p)
             if p.get('type') and p['type'] not in items:
                 continue
             if items:
-                kind=p.get('type') or next(iter(items))
+                kind=p.get('type') or ('raw' if 'raw' in items and p['cuisine']==2 else next(iter(items)))
                 return dict(p,type=kind,source=source,evidence=items[kind],checked=str(TODAY),
                             dish=p.get('dish') or {'grill':'Cooked salmon','raw':'Salmon sashimi',
                             'skewer':'Chicken thigh','thai':'Salmon with rice','pho':'Chicken phở'}[kind],
-                            note=p.get('note') or 'Automatic menu match. Ask about availability and preparation.')
+                            note=p.get('note') or 'The menu mentions a related item. Ask whether this custom preparation is available.')
         except Exception:
             continue
     return None
@@ -259,7 +295,7 @@ def build(starters,prior,discovered,worker=inspect_place):
     with futures.ThreadPoolExecutor(max_workers=5) as pool:
         hits=[p for p in pool.map(worker,jobs) if p]
     for p in old.values():
-        if (TODAY-dt.date.fromisoformat(p['checked'])).days<=90:
+        if (not p['id'].startswith('p') or p.get('source')) and (TODAY-dt.date.fromisoformat(p['checked'])).days<=90:
             known[p['id']]=p
     for p in hits:
         known[p['id']]=dict(p,first=old.get(p['id'],{}).get('first',str(TODAY)))

@@ -45,3 +45,14 @@ class RefreshTests(unittest.TestCase):
         with patch.object(r.socket,'getaddrinfo',return_value=[(None,None,None,None,('10.0.0.1',443))]):
             with self.assertRaises(ValueError):
                 r.request('https://example.org')
+
+    def test_named_dish_beats_other_salmon(self):
+        text='Broiled salmon with teriyaki sauce\nE10. Salmon Shioyaki\n$19.49\nBroiled salmon, lightly salted'
+        row=r.dishes(text,0,self.rows[0])
+        self.assertIn('lightly salted',row['grill'])
+        self.assertNotIn('teriyaki',row['grill'])
+
+    def test_separate_menu_numbers(self):
+        row=r.dishes('18 - Chicken Noodle Soup\n20 - Rare Beef Noodle Soup',3)
+        self.assertNotIn('Beef',row['pho'])
+        self.assertFalse(r.dishes('Tuna, salmon, white fish sashimi in salad',2,self.rows[3]))
