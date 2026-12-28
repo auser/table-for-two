@@ -1,3 +1,4 @@
+const dishSearch = typeof module!=="undefined" ? require("./search.js") : DinnerSearch;
 const analyzeDish = typeof module!=="undefined" ? require("./analyze.js") : analyze;
 // Everything here runs on the user's device. Menu terms are leads, never clearance.
 const Party = (() => {
@@ -105,7 +106,7 @@ const Party = (() => {
     const diners=people.filter(p=>p.active).map(person=>{
       const choices=items.map(item=>{
         const result=check(item,person);
-        if(wanted.length&&!wanted.every(w=>normalize(item.dish+' '+(item.evidence||'')).includes(w))){
+        if(wanted.length&&!dishSearch.hasFoods(item,wanted)){
           result.questions.push('Different dish from search');
           result.level=Math.max(result.level,1);
         }

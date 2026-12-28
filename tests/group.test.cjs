@@ -99,3 +99,15 @@ test('load scripts in page order, open restaurant cards and search after upgrade
  get('search').oninput();
  assert(get('grid').innerHTML.includes('Eighty-Eight'));
 });
+
+test('plain language exclusions and exact chicken pho searches',()=>{
+ const q=search.parse('I am allergic to peanuts and my partner is lactose intolerant');
+ assert.deepEqual(q.avoid.sort(),['lactose','peanuts']);
+ assert.deepEqual(q.text,[]);
+ const s=search.parse('No dairy, no nuts, sushi in Mountain View');
+ assert.deepEqual(s.avoid.sort(),['dairy','nuts']);
+ assert.deepEqual(s.cuisines,[2]);
+ const food=search.parse('Chicken pho in San José').foods;
+ assert.equal(search.hasFoods({dish:'Chicken with rice noodles'},food),false);
+ assert.equal(search.hasFoods({dish:'Phở gà'},food),true);
+});

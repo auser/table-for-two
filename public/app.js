@@ -62,7 +62,7 @@ $('add').innerHTML=icon('plus')+'New place';
 $('pick').innerHTML=icon('dice')+'Pick a place';
 $('close').innerHTML=icon('close');
 $('where').innerHTML=icon('pin')+'<select aria-label="Area" id="area"></select>'+icon('down',16);
-$('find').innerHTML=icon('search')+'<input type="search" placeholder="What would you like to eat, and where?" aria-label="Search dishes, cities and restrictions" id="search">';
+$('find').innerHTML=icon('search')+'<input type="search" placeholder="Try “sushi in Mountain View without shellfish”" aria-label="Search dishes, cities and restrictions" id="search">';
 function render(){
  updateFeed();
  const city=$('area').value;
@@ -72,7 +72,7 @@ function render(){
  if(q.unsupported.length)notes.push('Not checked · '+q.unsupported.join(', '));
  if(q.group&&!activeDiners().length)notes.push('Add diners to compare a group');
  if(q.avoid.length||q.cooked)notes.push('Applied to everyone for this search');
- $('understood').textContent=notes.length?notes.join('  /  '):'Try “sushi in Mountain View without shellfish” or “chicken in the South Bay”.';
+ $('understood').textContent=notes.length?notes.join('  /  '):'Search in plain English · Try “Thai in Santa Clara” or “chicken in San José”.';
  const cities=[...new Set(entries.map(p=>p.city))].filter(x=>x!=='San Francisco').sort();
  $('area').innerHTML=opts([['','All areas'],['San Francisco','San Francisco'],['pen','Peninsula'],['south','South Bay'],...cities.map(c=>[c,c])],city);
  $('all').setAttribute('aria-pressed',!saved);$('saved').setAttribute('aria-pressed',saved);
