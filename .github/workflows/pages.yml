@@ -1,0 +1,53 @@
+name: Refresh menus and publish
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 14 * * 4'
+  push:
+    branches: [main]
+concurrency:
+  group: table-for-two-pages
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install text PDF reader
+        run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Run offline checks
+        run: |
+          python3 -m unittest discover -s tests
+          node --test tests/*.test.cjs
+          node --check public/app.js
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: menus-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: menus-v1-
+      - name: Discover Bay Area restaurants and collect menu evidence
+        run: python3 tools/refresh.py
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: collect
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Publish site
+        id: pages
+        uses: actions/deploy-pages@v4
