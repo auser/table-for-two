@@ -1,0 +1,10 @@
+# Public repository. Keep local preferences, notes and generated files out of Git.
+private/
+*food-list*.json
+*.local.json
+profile*.json
+.env*
+.cache/
+public/catalog.json
+__pycache__/
+.DS_Store
