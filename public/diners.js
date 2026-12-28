@@ -1,0 +1,96 @@
+function activeDiners(){return state.people.filter(p=>p.active)}
+function shortName(p){return esc(p.name)}
+function profileBar(){
+ $('loadProfile').textContent=state.people.length?'Manage diners':'Add a diner';
+ $('people').innerHTML=state.people.map((d,i)=>'<button class="diner" data-person="'+i+'" aria-pressed="'+d.active+'"><span>'+esc(d.name.slice(0,1).toUpperCase())+'</span>'+shortName(d)+'</button>').join('');
+ $('partyTitle').textContent=state.people.length?activeDiners().length+' at the table':'Who’s eating?';
+ $('partySub').textContent=state.people.length?'Tap a name to include or exclude that diner.':'Add allergies, foods to avoid or a list of foods someone can eat.';
+ $('matchesOnly').disabled=!activeDiners().length;
+ if(!activeDiners().length)$('matchesOnly').checked=false;
+}
+function managePeople(){
+ const list=state.people.map((d,i)=>'<div class="personRow"><label><input type="checkbox" data-member="'+i+'" '+(d.active?'checked':'')+'> '+shortName(d)+'</label><button class="outline" data-edit="'+i+'" aria-label="Edit '+shortName(d)+'">Edit</button></div>').join('');
+ show('<div class="over">Group dining</div><h2 id="dt">Who’s eating?</h2><p class="muted">Check the diners joining this meal. Each person can have a different dish.</p><div id="members">'+list+'</div><div class="btns"><button id="createPerson" class="primary">Add a diner</button><button id="done" class="outline">Done</button></div><label class="entry">Import one diner or an original food list<input id="import" type="file" accept=".json,application/json"></label><div id="result" role="status"></div><p class="muted small">Use nicknames and ask before recording someone’s restrictions. Data stays in this browser on this web origin. Anyone with access to this browser profile can read it.</p>');
+ $('done').onclick=()=>modal.close();
+ $('members').onchange=e=>{state.people[+e.target.dataset.member].active=e.target.checked;persist();render()};
+ $('members').onclick=e=>{const b=e.target.closest('button');if(b)editDiner(+b.dataset.edit)};
+ $('createPerson').onclick=()=>editDiner();
+ $('import').onchange=async()=>{
+  const file=$('import').files[0];if(!file)return;
+  try{
+   if(file.size>50000)throw Error();
+   const obj=JSON.parse(await file.text());
+   if(!obj.foods&&!obj.name)throw Error();
+   editDiner(-1,Party.profile(obj,crypto.randomUUID()));
+  }catch{$('result').textContent='Choose a diner or food list JSON file under 50 KB.'}
+ };
+}
+function editDiner(index=-1,initial){
+ const old=state.people[index];
+ const d=old||initial||Party.profile({name:' '},crypto.randomUUID());
+ const avoid=Party.split(d.avoid);
+ const shortcuts=['Dairy','Eggs','Fish','Shellfish','Peanuts','Tree nuts','Soy','Sesame','Gluten','Wheat','Vegetarian','Vegan'];
+ const selected=x=>avoid.some(t=>t.toLowerCase()===x.toLowerCase());
+ const buttons=shortcuts.map(t=>'<button type="button" class="chip" aria-pressed="'+selected(t)+'">'+t+'</button>').join('');
+ const list=Object.values(d.foods).join(' · ');
+ show('<div class="over">Diner profile</div><h2 id="dt">'+(old?'Edit diner':'Add a diner')+'</h2><form id="dinerForm">'+
+ '<label class="entry">Name or nickname<input required maxlength="40" id="personName" placeholder="e.g. Sam" value="'+esc(d.name.trim())+'"></label>'+
+ '<label class="entry">Food allergies<input id="allergies" placeholder="e.g. peanuts, milk" value="'+esc(d.allergies)+'"></label><div class="small muted">Separate terms with commas. Allergy requests always include cross-contact questions.</div>'+
+ '<h3>Foods to avoid</h3><div id="shortcuts">'+buttons+'</div>'+
+ '<label class="entry">Other foods to avoid<input id="otherAvoid" placeholder="e.g. garlic, onion" value="'+esc(avoid.filter(t=>!shortcuts.some(k=>k.toLowerCase()===t.toLowerCase())).join(', '))+'"></label>'+
+ '<label class="entry">Shared equipment<select id="contact">'+opts([['unsure','Ask the kitchen'],['avoid','Avoid cross-contact'],['shared','Cleaned equipment is OK']],d.contact)+'</select></label>'+
+ '<div class="checks"><label><input type="checkbox" id="cooked" '+(d.cooked?'checked':'')+'> Cooked dishes only</label></div>'+
+ '<details '+(list?'open':'')+'><summary>Only eat specific foods</summary><label class="entry">Food list (optional)<textarea id="only" placeholder="One food per line or separated by commas">'+esc(list)+'</textarea></label><p class="small muted">This limits the suggested requests. Always check every component of the meal.</p></details>'+
+ '<details class="checks"><summary>Request types</summary>'+Object.entries(plans).map(([id,[n]])=>'<label><input class="inc" value="'+id+'" type="checkbox" '+(d.exclude.includes(id)?'':'checked')+'>'+n+'</label>').join('')+'</details>'+
+ '<p id="editError" role="status"></p><div class="btns"><button type="button" class="outline" id="cancelDiner">Cancel</button><button class="primary">Save diner</button></div></form>'+
+ (old?'<div class="row"><button class="text" id="exportDiner">Download profile</button><button id="deleteDiner" class="text">Delete diner</button></div>':''));
+ $('shortcuts').onclick=e=>{if(e.target.tagName==='BUTTON')e.target.setAttribute('aria-pressed',e.target.getAttribute('aria-pressed')!=='true')};
+ $('cancelDiner').onclick=managePeople;
+ $('dinerForm').onsubmit=e=>{
+  e.preventDefault();
+  const name=$('personName').value.trim();
+  if(!name||state.people.some((x,i)=>index!==i&&Party.normalize(x.name)===Party.normalize(name))){
+   $('editError').textContent='Choose a distinct nickname.';return;
+  }
+  const only=$('only').value.trim();
+  const foods=only===list?d.foods:only?{Foods:Party.split(only).join(' · ')}:{};
+  const avoid=[...document.querySelectorAll('#shortcuts [aria-pressed=true]')].map(x=>x.textContent).concat($('otherAvoid').value).join(', ');
+  const person=Party.profile({name,allergies:$('allergies').value,avoid,foods,
+    contact:$('contact').value,cooked:$('cooked').checked,active:old?old.active:true,
+    exclude:[...document.querySelectorAll('.inc:not(:checked)')].map(el=>el.value)},d.id);
+  if(old){person.version=old.version+1;state.people[index]=person}
+  else state.people.push(person);
+  persist();render();managePeople();
+ };
+ if(!old)return;
+ $('exportDiner').onclick=()=>{
+  const {id,version,active,...portable}=d;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(portable,null,2)],{type:'application/json'}));
+  a.download='diner-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ };
+ $('deleteDiner').onclick=()=>{
+  if($('deleteDiner').textContent!=='Confirm deletion'){$('deleteDiner').textContent='Confirm deletion';return}
+  state.people.splice(index,1);persist();render();managePeople();
+ };
+}
+function groupCard(p){
+ const g=p.group;
+ if(!g.diners.length)return '<p>Ask for '+esc(p.dish)+'</p><p class="small findings">'+g.items.length+' menu '+(g.items.length===1?'lead':'leads')+' · Verify ingredients</p>';
+ const rows=g.diners.slice(0,3).map(({person,best})=>
+  '<div class="pair lvl'+best.level+'"><b>'+shortName(person)+'</b><span>'+esc(best.level===2?'Conflict · '+best.conflict.join(', '):best.level===1?'Check · '+best.questions.join(', '):best.item.dish)+'</span></div>').join('');
+ return rows+(g.diners.length>3?'<p class="muted small">+'+(g.diners.length-3)+' more diners</p>':'');
+}
+function groupDetails(p){
+ const group=p.group;
+ const info=group.diners.map(({person,choices,best})=>{
+   const row=({item,level,conflict,questions,hits})=>'<div class="option lvl'+level+'"><b>'+esc(item.dish)+'</b><div class="small">'+esc(level===2?'Conflict · '+conflict.join(', '):level===1?'Check · '+questions.join(', '):'No listed conflict detected. Verify the full recipe.')+'</div>'+
+    (hits.length?'<small>Food list terms · '+esc(hits.join(', '))+'</small>':'')+'<p class="small muted">'+esc(item.evidence||'No description available')+'</p></div>';
+   return '<section class="box"><div class="over">'+esc(person.name)+'</div>'+row(best)+
+     (choices.length>1?'<details><summary>Other dishes ('+(choices.length-1)+')</summary>'+choices.slice(1).map(row).join('')+'</details>':'')+
+     (person.allergies||person.contact==='avoid'?'<p class="small">Check separate utensils, equipment and cooking oil.</p>':'')+'</section>';
+ }).join('');
+ const menu=group.items.map(item=>'<div class="option"><b>'+esc(item.dish)+'</b><p>'+esc(item.evidence||'No description')+'</p><span class="muted small">'+esc(item.checked||'User entry')+'</span> '+(item.source?'<a class="small" target="_blank" rel="noopener noreferrer" href="'+esc(item.source)+'">Source</a>':'')+'</div>').join('');
+ return (info?'<h3>Dish ideas by diner</h3>'+info:'')+'<details '+(!info?'open':'')+'><summary>Menu evidence ('+group.items.length+')</summary>'+menu+'</details>'+
+ '<p class="small muted">Short excerpts can omit ingredients or include nearby items. Check every recipe and shared surface with the kitchen.</p>';
+}

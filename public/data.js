@@ -5,4 +5,5 @@ const plans={
  raw:['Salmon sashimi','plain raw salmon sashimi only','Is the fish fresh, uncured and unseasoned? Please leave out rice, sauces, garnishes, ginger and wasabi.','a freshly washed knife and cutting board, clean hands or fresh gloves, and a clean plate'],
  pho:['Chicken phở','chicken phở with chicken thigh, without toppings or table sauces','What exactly goes into the broth, stock base, chicken seasoning and noodles? Please include aromatics, spices, fish sauce and any packaged mixes. Can you check the noodle ingredients or brand?','a clean pot, ladle, strainer and bowl, with separate cooking water for noodles']
 };
-const types=['Japanese','Thai','Sushi','Phở'];
+plans.other=['Other dish'];
+const types=['Japanese','Thai','Sushi','Phở','More'];

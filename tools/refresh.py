@@ -25,13 +25,15 @@ UA = 'TableForTwo/1.0 (+https://github.com/auser/table-for-two)'
 QUERY = '''[out:json][timeout:40];
 nwr["amenity"~"^(restaurant|fast_food)$"]["cuisine"~"japanese|sushi|thai|vietnamese|pho|yakitori",i]
   [~"^(website|contact:website|website:menu|menu:website)$"~"^https?://"]
-  (37.34,-122.53,37.812,-122.07);
+  (37.18,-122.53,37.812,-121.70);
 out center tags;'''
 CITIES = ['San Francisco','Daly City','Colma','South San Francisco','San Bruno','Millbrae',
           'Burlingame','Hillsborough','San Mateo','Foster City','Belmont','San Carlos',
           'Redwood City','Redwood Shores','Atherton','Menlo Park','East Palo Alto','Palo Alto',
-          'Los Altos','Mountain View','Brisbane','Pacifica']
+          'Los Altos','Mountain View','Santa Clara','San José','San Jose','Sunnyvale','Campbell','Milpitas','Cupertino','Brisbane','Pacifica']
 CITIES = {x.casefold():x for x in CITIES}
+CITIES['san josé']='San Jose'
+SOUTH={'San Jose','Mountain View','Santa Clara','Sunnyvale','Cupertino','Milpitas','Campbell'}
 rules, locks, last = {}, {}, {}
 
 
@@ -160,6 +162,7 @@ ANCHORS = {
     'p6': r'chu.chee salmon|grilled salmon with chu.chee',
     'p8': r'salmon shioyaki|grilled salmon,? lightly salted',
     'p10': r'momo \(chicken thigh\)',
+    'p15': r'sake sashimi',
     'p13': r'grilled salmon',
 }
 
@@ -250,6 +253,38 @@ def discovery():
     return list(candidates(obj))
 
 
+# Keep several independently reviewable dishes at one restaurant. Only
+# attach lines with a recognizable dish name, never aggregate a full menu.
+EXTRAS = re.compile(r'\b(avocado roll|kappa maki|cucumber roll|vegetable roll|veggie roll|'
+                    r'vegetable tempura|inari sushi|vegetable ramen|vegan ramen|chicken teriyaki|'
+                    r'teriyaki chicken|chicken satay|beef teriyaki|beef noodle soup|'
+                    r'chicken katsu|tofu fried rice|vegetable fried rice|vegetarian pho|pho chay|'
+                    r'lemongrass tofu|vegetable pho|tofu curry|vegetable curry|eggplant tofu|'
+                    r'pad thai|pad see ew|papaya salad|som tum|basil chicken|chicken fried rice|'
+                    r'grilled chicken wings|chicken noodle soup|pho ga|salmon sashimi|chicken pho)\b',re.I)
+
+
+def alternatives(text,source,p):
+    lines=[compact(t) for t in text.splitlines() if compact(t)]
+    out=list(p.get('options',[]))
+    seen={norm(x['dish']) for x in out}|{norm(p.get('dish',''))}
+    for j,line in enumerate(lines):
+        if len(out)>=7:
+            break
+        m=EXTRAS.search(norm(line))
+        if not m or m.start()>10 or len(line)>145 or m[0] in seen:
+            continue
+        if re.search(r'[a-z]{3}',norm(line)[:m.start()]):
+            continue
+        label=m[0]
+        if label in {'chicken noodle soup','pho ga','chicken pho'} and p.get('type')=='pho':
+            continue
+        seen.add(label)
+        out.append(dict(dish=label.capitalize(),evidence=excerpt(lines,j),source=source,
+                        checked=str(TODAY),type='raw' if 'sashimi' in label else 'other'))
+    return out
+
+
 def inspect_place(p):
     urls=[p['url']]
     for url in urls:
@@ -259,11 +294,15 @@ def inspect_place(p):
             if url==p['url']:
                 urls.extend(links)
             items=dishes(text,p['cuisine'],p)
+            options=alternatives(text,source,p)
+            if not p.get('type') and not items and options:
+                first=options.pop(0)
+                return dict(p,**first,options=options,note='Check ingredients with the kitchen.')
             if p.get('type') and p['type'] not in items:
                 continue
             if items:
                 kind=p.get('type') or ('raw' if 'raw' in items and p['cuisine']==2 else next(iter(items)))
-                return dict(p,type=kind,source=source,evidence=items[kind],checked=str(TODAY),
+                return dict(p,type=kind,source=source,evidence=items[kind],checked=str(TODAY),options=options,
                             dish=p.get('dish') or {'grill':'Cooked salmon','raw':'Salmon sashimi',
                             'skewer':'Chicken thigh','thai':'Salmon with rice','pho':'Chicken phở'}[kind],
                             note=p.get('note') or 'The menu mentions a related item. Ask whether this custom preparation is available.')
@@ -300,11 +339,18 @@ def build(starters,prior,discovered,worker=inspect_place):
     if not prior.get('anchors'):
         # Recheck early cached matches after the parser upgrade.
         candidates.sort(key=lambda p:p['id'] not in old)
-    jobs=starters+candidates[:36]
+    # Reserve a slice per focus city so the largest city's listings cannot
+    # crowd out Mountain View, Santa Clara or San Jose.
+    picks=[]
+    for city in ('Mountain View','Santa Clara','San Jose'):
+        picks.extend([p for p in candidates if p['city']==city][:7])
+    jobs=starters+(picks+[p for p in candidates if p not in picks])[:48]
     with futures.ThreadPoolExecutor(max_workers=5) as pool:
         hits=[p for p in pool.map(worker,jobs) if p]
     for p in old.values():
         if (p['id'].startswith('osm') or (prior.get('anchors') and p.get('source'))) and (TODAY-dt.date.fromisoformat(p['checked'])).days<=90:
+            if p['id'] in known and not p.get('options'):
+                p={**p,'options':known[p['id']].get('options',[])}
             known[p['id']]=p
     for p in hits:
         known[p['id']]=dict(p,first=old.get(p['id'],{}).get('first',str(TODAY)))

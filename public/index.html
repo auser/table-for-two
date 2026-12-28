@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Table for Two · Bay Area</title>
+<title>Table for Two · Group dining</title>
 <meta name="theme-color" content="#faf9f5"><meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="style.css"></head>
 <body>
@@ -10,15 +10,17 @@
 <div class="brand"><svg width="42" height="42" viewBox="0 0 48 48" aria-hidden="true"><path fill="#ba3927" d="M3 22h42q-1 14-16 18v3H19v-3Q5 36 3 22"/><path stroke="#ba3927" stroke-width="3" stroke-linecap="round" d="M15 21 37 3M22 21 45 9"/><path stroke="#fff9ea" stroke-width="2" d="M6 27h36"/></svg>Table for Two</div>
 <nav><button id="all" aria-pressed="true">Explore</button><button id="saved" aria-pressed="false">Saved <span id="num"></span></button></nav><button id="prefs" class="outline"></button>
 </div></header>
-<main class="wrap"><div class="heading"><div><h1 id="title">Where should we eat?</h1><p id="intro">Find a dish, check the ingredients and plan your call.</p></div>
+<main class="wrap"><div class="heading"><div><h1 id="title">Where should we eat?</h1><p id="intro">Compare menus for everyone at your table.</p></div>
 <div class="actions"><button id="add" class="outline"></button><button class="primary" id="pick"></button></div></div>
-<section class="feed"><div><strong id="feedTitle">Loading menu results…</strong><div id="stats" class="small"></div></div><button class="outline" id="loadProfile">Load food list</button></section>
-<div class="tools"><div id="chips"></div><div class="searches"><label class="field" id="where"></label><label class="field" id="find"></label></div></div>
-<div class="filters"><label><input type="checkbox" id="autoOnly"> Auto-discovered</label><label><input type="checkbox" id="matchesOnly"> List matches without flags</label><label><input type="checkbox" id="hideDairy"> Hide dairy mentions</label></div>
-<div class="summary"><strong id="count" aria-live="polite"></strong><span id="reminder">Confirm ingredients and shared equipment before ordering.</span></div>
+<section class="feed"><div><strong id="partyTitle">Who’s eating?</strong><div id="partySub" class="small"></div><div id="people"></div></div><button class="outline" id="loadProfile">Add a diner</button></section>
+<div class="searches"><label class="field" id="find"></label><label class="field" id="where"></label></div>
+<div id="understood" class="small" aria-live="polite"></div>
+<div class="tools"><div id="chips"></div></div>
+<div class="filters"><label><input type="checkbox" id="autoOnly"> Auto-discovered</label><label><input type="checkbox" id="matchesOnly"> A dish for each diner</label><label><input type="checkbox" id="hideDairy"> Hide dairy mentions</label></div>
+<div class="summary"><strong id="count" aria-live="polite"></strong><span id="reminder">Menu leads only · Confirm ingredients and shared equipment.</span></div>
 <div id="grid"></div>
-<footer><span>Discovery via <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a> · <a href="https://github.com/auser/table-for-two/actions">Refresh runs</a></span><span id="local">Saved items and notes stay in this browser.</span></footer>
+<div class="small muted sources"><b id="feedTitle"></b><span id="stats"></span></div><footer><span>Discovery via <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a> · <a href="https://github.com/auser/table-for-two/actions">Refresh runs</a></span><span id="local">Saved items and notes stay in this browser.</span></footer>
 </main>
 <dialog id="dialog" aria-labelledby="dt"><button id="close" class="round" aria-label="Close"></button><div id="inside"></div></dialog><div role="status" id="toast"></div>
-<script src="art.js"></script><script src="data.js"></script><script src="analyze.js"></script><script src="app.js"></script>
+<script src="art.js"></script><script src="data.js"></script><script src="analyze.js"></script><script src="search.js"></script><script src="party.js"></script><script src="diners.js"></script><script src="app.js"></script>
 </body></html>

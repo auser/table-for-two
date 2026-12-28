@@ -65,3 +65,14 @@ class RefreshTests(unittest.TestCase):
         self.assertFalse(report['discoveryOK'])
         self.assertEqual(report['places'][0]['id'],old['id'])
         self.assertFalse(report['places'][0]['fresh'])
+
+    def test_south_bay(self):
+        for city in ['San José','Santa Clara','Mountain View']:
+            obj={'type':'node','id':37,'tags':{'name':'Example','website':'https://example.org','addr:city':city,'cuisine':'thai'}}
+            item=next(r.candidates({'elements':[obj]}))
+            self.assertIn(item['city'],r.SOUTH)
+
+    def test_menu_choices(self):
+        rows=r.alternatives('Avocado roll\nChicken teriyaki\nTofu fried rice\nAvocado roll','https://example.org',{})
+        self.assertEqual(len(rows),3)
+        self.assertTrue(all(x['source']=='https://example.org' for x in rows))

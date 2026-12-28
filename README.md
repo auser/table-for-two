@@ -2,27 +2,30 @@
 
 [Open the dinner planner](https://auser.github.io/table-for-two/) · [Refresh history](https://github.com/auser/table-for-two/actions/workflows/pages.yml)
 
-A Bay Area restaurant finder with twice-weekly menu collection and browser-local comparison. Filter by cuisine and city, select **View order** to check the source and read a kitchen request, then record ingredient and shared-equipment answers separately. **Pick for me** skips recorded refusals, archived places and requests that conflict with the active profile. It can still suggest unconfirmed dishes.
+A Bay Area restaurant finder with twice-weekly menu collection and browser-local comparison. Filter by cuisine and city, select **View menu** to check the source and read a kitchen request, then record ingredient and shared-equipment answers separately. **Pick a place** skips recorded refusals, archived places and requests that conflict with the active profile. It can still suggest unconfirmed dishes.
 
-## Privacy and food lists
+## Plan a group meal
 
-Choose **Load food list** and open a JSON file on your device. Your personal list is separate from the public catalog. The app compares menu terms locally, including when a new catalog arrives. No profile, favorites or kitchen notes are submitted by the app. Browser storage is scoped to the website origin, so other projects on the same Pages origin can share it. Use a trusted browser or a dedicated local origin. Reimport once per device or after clearing site data. A new site address has separate storage.
+1. Open **Diners** and create a profile for each person. Food allergies, other exclusions, cooked-only requests, cross-contact needs and optional lists of tolerated foods are separate inputs. Ask before recording somebody else's information.
+2. Tap names to select who's eating. **A dish for each diner** requires a candidate without a detected warning for each active person. Different people can select different dishes at the same place. The ranking counts individual conflicts before other signals. No availability or safety guarantee is implied.
+3. Open a card to compare the menu evidence and alternatives. **Copy call script** prepares a request using guest numbers without names. It includes restrictions. Review it before sharing. Confirm recipe and equipment details for the whole group.
+4. Download an individual profile from Edit if you want to transfer it between devices. Imported JSON and original lists can be reviewed before saving.
 
-The JSON format uses an object of category names and strings separated by middle dots. For example, a minimal demo is
+## Plain-English search
 
-```json
-{"foods":{"Example":"Cucumber · Carrots"},"noDairy":true}
-```
+Examples include “sushi in Mountain View without peanuts”, “Thai in Santa Clara”, “chicken in San José”, “vegetarian in the South Bay” and “phở for everyone”. The browser interprets phrases with a small, deterministic English parser. Read the interpretation under the search box. Search restrictions apply to everyone temporarily. Use separate profiles for different diets. The app searches a periodically updated regional catalog. It does not check hours, proximity, price, booking availability or real-time restaurant status. Any city can be entered for a personal place.
 
-Keep real lists outside the repository. **Forget this list** removes the imported list from the app. Clear site storage to erase all local notes and settings.
+## Privacy and storage
+
+Profiles, favorites, custom places and notes stay in local browser storage on the GitHub Pages origin. Other projects on the same origin and people using the same browser profile may access them. Use a trusted browser. The app has no cloud profile account, analytics or external model. Original local lists migrate into an editable diner profile on the same origin. Notes are retained when the menu or party changes. Prior confirmations require rechecking. Removing a profile does not clear manually entered kitchen notes. Clearing site data removes local records.
 
 ## Discovery and limitations
 
-A GitHub Actions job runs on pushes to main, on manual dispatch and Mondays and Thursdays at 14:27 UTC. It queries OpenStreetMap via Overpass for restaurants tagged Japanese, sushi, Thai or Vietnamese with websites. It limits discovery to selected San Francisco and Peninsula cities. It checks the starter set plus up to 36 other sites per run, rotating each run date. Sites without usable location or cuisine tags may be missed. The collector respects robots rules, reads ordinary HTML and text PDFs and follows up to two same-site menu links. It skips errors, private networks, unsupported URLs, scans and JavaScript-only menus. It needs no paid keys.
+A GitHub Actions job runs on pushes to main, on manual dispatch and Mondays and Thursdays at 14:27 UTC. It queries OpenStreetMap via Overpass for restaurants tagged Japanese, sushi, Thai or Vietnamese with websites. It covers San Francisco, the Peninsula and South Bay. It checks the starter set plus up to 48 other sites per run, reserving up to seven candidates each for Mountain View, Santa Clara and San Jose when available. Sites without usable location or cuisine tags may be missed. The collector respects robots rules, reads ordinary HTML and text PDFs and follows up to two same-site menu links. It skips errors, private networks, unsupported URLs, scans and JavaScript-only menus. It needs no paid keys.
 
-The collector recognizes five request types across four cuisines. It keeps one example per place and a short excerpt that may include adjacent dishes. Results are leads. The offline starter data includes menu summaries and proposed requests. Saved menu evidence may be retained for up to 90 days when the Actions cache is available. A failed refresh falls back to dated starters and available cached evidence. Newly discovered matches are tagged **Auto-discovered**. An empty discovery result can mean the service was unavailable.
+The collector recognizes five request types across four cuisines. It retains a primary request and up to seven additional short menu references per place. Some entries have only one choice. Excerpts can include neighboring dishes. Results are leads. The offline starter data includes menu summaries and proposed requests. Saved menu evidence may be retained for up to 90 days when the Actions cache is available. A failed refresh falls back to dated starters and available cached evidence. Newly discovered matches are tagged **Auto-discovered**. An empty discovery result can mean the service was unavailable.
 
-The comparison uses keyword and phrase matching, not complete ingredient extraction. **List matches without flags** requires matching terms, all required profile entries for the request and no detected warnings. Other ingredients can still conflict. Dairy warnings can include negations. Named plant milks still require verification. Missing words never establish safety. Confirm the exact recipe, sauces, stock, cooking fats and cross-contact directly with the kitchen on every visit.
+The comparison uses keyword and phrase matching, not complete ingredient extraction. A lack of detected conflicts is only a reason to call. Composite items, substitutions, ambiguous dish names, non-English text and undocumented ingredients require review. Other ingredients can still conflict. Dairy warnings can include negations. Named plant milks still require verification. Missing words never establish safety. Confirm the exact recipe, sauces, stock, cooking fats and cross-contact directly with the kitchen on every visit.
 
 ## Run and deploy
 

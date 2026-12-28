@@ -13,7 +13,30 @@
     "url": "https://kuishinborestaurant.com/food-menu",
     "i": 0,
     "evidence": "Broiled salmon, lightly salted",
-    "checked": "2026-12-28"
+    "checked": "2026-12-28",
+    "options": [
+      {
+        "dish": "Avocado roll",
+        "evidence": "Avocado roll",
+        "type": "other",
+        "source": "https://kuishinborestaurant.com/food-menu",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Grilled chicken wings",
+        "evidence": "G4 · Grilled chicken wings",
+        "type": "other",
+        "source": "https://kuishinborestaurant.com/food-menu",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Chicken teriyaki",
+        "evidence": "Chicken teriyaki with set sides",
+        "type": "other",
+        "source": "https://kuishinborestaurant.com/food-menu",
+        "checked": "2026-12-28"
+      }
+    ]
   },
   {
     "id": "p1",
@@ -29,7 +52,30 @@
     "url": "https://nakornthaisf.com/menu",
     "i": 1,
     "evidence": "Emerald Salmon · Steamed or fried salmon, green curry, zucchini, bell pepper, krachai, basil, carrot and jasmine rice",
-    "checked": "2026-12-28"
+    "checked": "2026-12-28",
+    "options": [
+      {
+        "dish": "Som Tum",
+        "evidence": "Green papaya, tomato, green beans, peanuts and spicy lime dressing",
+        "type": "other",
+        "source": "https://nakornthaisf.com/menu",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Eggplant and tofu",
+        "evidence": "Fried tofu with eggplant, bell pepper, garlic and soybean paste",
+        "type": "other",
+        "source": "https://nakornthaisf.com/menu",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Chicken satay",
+        "evidence": "Marinated chicken breast, peanut sauce and cucumber salad",
+        "type": "other",
+        "source": "https://nakornthaisf.com/menu",
+        "checked": "2026-12-28"
+      }
+    ]
   },
   {
     "id": "p2",
@@ -45,7 +91,23 @@
     "url": "https://www.phoelement.com/",
     "i": 2,
     "evidence": "18 - Chicken Noodle Soup",
-    "checked": "2026-12-28"
+    "checked": "2026-12-28",
+    "options": [
+      {
+        "dish": "Rare beef noodle soup",
+        "evidence": "Rare beef noodle soup",
+        "type": "other",
+        "source": "https://www.phoelement.com/",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Saigon butter tofu",
+        "evidence": "Saigon butter tofu",
+        "type": "other",
+        "source": "https://www.phoelement.com/",
+        "checked": "2026-12-28"
+      }
+    ]
   },
   {
     "id": "p3",
@@ -77,7 +139,30 @@
     "url": "https://kokkoyakitori.com/menu/",
     "i": 4,
     "evidence": "Organic chicken thigh · salt or sauce",
-    "checked": "2026-12-28"
+    "checked": "2026-12-28",
+    "options": [
+      {
+        "dish": "Beef tongue",
+        "evidence": "Salted beef tongue skewer",
+        "type": "other",
+        "source": "https://kokkoyakitori.com/menu/",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Shiitake mushroom skewer",
+        "evidence": "Shiitake mushroom",
+        "type": "other",
+        "source": "https://kokkoyakitori.com/menu/",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Beef kalbi don",
+        "evidence": "Marinated beef with rice, egg and vegetables",
+        "type": "other",
+        "source": "https://kokkoyakitori.com/menu/",
+        "checked": "2026-12-28"
+      }
+    ]
   },
   {
     "id": "p5",
@@ -125,7 +210,23 @@
     "url": "https://www.ryokos-sf.com/menu",
     "i": 7,
     "evidence": "Salmon · nigiri or sashimi",
-    "checked": "2026-12-28"
+    "checked": "2026-12-28",
+    "options": [
+      {
+        "dish": "AVOQ roll",
+        "evidence": "Avocado and cucumber",
+        "type": "other",
+        "source": "https://www.ryokos-sf.com/menu",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Vegetable Melody",
+        "evidence": "Assorted vegetables",
+        "type": "other",
+        "source": "https://www.ryokos-sf.com/menu",
+        "checked": "2026-12-28"
+      }
+    ]
   },
   {
     "id": "p8",
@@ -157,7 +258,23 @@
     "url": "https://gaovietkitchen.com/san-mateo-menu/",
     "i": 9,
     "evidence": "Chicken Pho",
-    "checked": "2026-12-28"
+    "checked": "2026-12-28",
+    "options": [
+      {
+        "dish": "Lemongrass tofu with rice",
+        "evidence": "Tofu, chili, garlic, cucumber, tomato, onion and rice",
+        "type": "other",
+        "source": "https://gaovietkitchen.com/san-mateo-menu/",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Tofu fried rice",
+        "evidence": "Tofu with egg, garlic, soy, cucumber and tomato",
+        "type": "other",
+        "source": "https://gaovietkitchen.com/san-mateo-menu/",
+        "checked": "2026-12-28"
+      }
+    ]
   },
   {
     "id": "p10",
@@ -222,5 +339,200 @@
     "i": 13,
     "checked": "2026-12-28",
     "evidence": "Grilled Salmon garlic lemongrass sauce$18.99"
+  },
+  {
+    "id": "p14",
+    "name": "Eighty-Eight Sushi & Ramen",
+    "city": "Mountain View",
+    "address": "530 Showers Dr, Suite 4",
+    "phone": "6509488388",
+    "cuisine": 2,
+    "type": "raw",
+    "dish": "Salmon sashimi",
+    "evidence": "Sake · salmon. Confirm sashimi service.",
+    "area": "",
+    "i": 14,
+    "checked": "2026-12-28",
+    "note": "Confirm the preparation and sides with the kitchen.",
+    "url": "https://eightyeightsushi.com/order",
+    "options": [
+      {
+        "dish": "Kappa maki",
+        "evidence": "Cucumber roll",
+        "type": "other",
+        "source": "https://eightyeightsushi.com/order",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Avocado roll",
+        "evidence": "Avocado roll",
+        "type": "other",
+        "source": "https://eightyeightsushi.com/order",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Chicken teriyaki entrée",
+        "evidence": "Marinated chicken thigh, vegetables, rice, salad and miso soup",
+        "type": "other",
+        "source": "https://eightyeightsushi.com/order",
+        "checked": "2026-12-28"
+      }
+    ]
+  },
+  {
+    "id": "p15",
+    "name": "Kobe Japanese Restaurant",
+    "city": "Santa Clara",
+    "address": "2086 El Camino Real",
+    "phone": "4089845623",
+    "cuisine": 2,
+    "type": "raw",
+    "dish": "Sake sashimi",
+    "evidence": "Sake sashimi · raw salmon",
+    "area": "",
+    "i": 15,
+    "checked": "2026-12-28",
+    "note": "Confirm the preparation and sides with the kitchen.",
+    "url": "https://kobesushi.net/menu",
+    "options": [
+      {
+        "dish": "Chicken teriyaki bowl",
+        "evidence": "Chicken teriyaki bowl",
+        "type": "other",
+        "source": "https://kobesushi.net/menu",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Inari sushi",
+        "evidence": "Fried tofu pockets with rice",
+        "type": "other",
+        "source": "https://kobesushi.net/menu",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Agedashi tofu",
+        "evidence": "Fried tofu, bonito, seaweed, green onion and tempura sauce",
+        "type": "other",
+        "source": "https://kobesushi.net/menu",
+        "checked": "2026-12-28"
+      }
+    ]
+  },
+  {
+    "id": "p16",
+    "name": "Á Dông Pho & Coffee",
+    "city": "San Jose",
+    "address": "5643 Cottle Rd",
+    "phone": "4082817899",
+    "cuisine": 3,
+    "type": "other",
+    "dish": "Hủ Tiếu or Mì Gà",
+    "evidence": "Chicken with rice noodles or egg noodles. Ask which broth is used.",
+    "area": "",
+    "i": 16,
+    "checked": "2026-12-28",
+    "note": "Confirm the preparation and sides with the kitchen.",
+    "url": "https://sanjosepho.com/menu",
+    "options": [
+      {
+        "dish": "Vegetable phở",
+        "evidence": "Vegetables in beef or chicken broth",
+        "type": "other",
+        "source": "https://sanjosepho.com/menu",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Phở bò viên",
+        "evidence": "Beef meatball soup",
+        "type": "other",
+        "source": "https://sanjosepho.com/menu",
+        "checked": "2026-12-28"
+      },
+      {
+        "dish": "Hủ tiếu thập cẩm",
+        "evidence": "Rice noodles with shrimp, pork, crab and fish cake",
+        "type": "other",
+        "source": "https://sanjosepho.com/",
+        "checked": "2026-12-28"
+      }
+    ]
+  },
+  {
+    "id": "p17",
+    "name": "Okayama Sushi",
+    "city": "San Jose",
+    "area": "",
+    "address": "565 N 6th St, Suite A",
+    "phone": "4082899508",
+    "url": "https://okayamasushi.com/menu",
+    "cuisine": 2,
+    "type": "raw",
+    "dish": "Salmon sashimi",
+    "evidence": "Sake sashimi · salmon",
+    "i": 17,
+    "checked": "2026-12-28",
+    "note": "Confirm the current ingredients, sides and preparation.",
+    "options": [
+      {
+        "dish": "Kappa maki",
+        "evidence": "Cucumber roll",
+        "source": "https://okayamasushi.com/menu",
+        "checked": "2026-12-28",
+        "type": "other"
+      },
+      {
+        "dish": "Avocado roll",
+        "evidence": "Avocado roll",
+        "source": "https://okayamasushi.com/menu",
+        "checked": "2026-12-28",
+        "type": "other"
+      },
+      {
+        "dish": "Chicken teriyaki",
+        "evidence": "Grilled chicken fillet with teriyaki",
+        "source": "https://okayamasushi.com/menu",
+        "checked": "2026-12-28",
+        "type": "other"
+      }
+    ]
+  },
+  {
+    "id": "p18",
+    "name": "Jasmine Thai Cuisine",
+    "city": "Santa Clara",
+    "area": "",
+    "address": "1211 Franklin Mall",
+    "phone": "4082463943",
+    "url": "https://www.jasminethaisantaclara.com/",
+    "cuisine": 1,
+    "type": "thai",
+    "dish": "Choo Chee salmon",
+    "evidence": "Salmon curry. Ask about all sauce ingredients.",
+    "i": 18,
+    "checked": "2026-12-28",
+    "note": "Confirm the current ingredients, sides and preparation.",
+    "options": [
+      {
+        "dish": "Pad Thai",
+        "evidence": "Pad Thai · check egg, fish sauce and peanuts",
+        "source": "https://www.jasminethaisantaclara.com/",
+        "checked": "2026-12-28",
+        "type": "other"
+      },
+      {
+        "dish": "Chicken satay",
+        "evidence": "Chicken satay",
+        "source": "https://www.jasminethaisantaclara.com/",
+        "checked": "2026-12-28",
+        "type": "other"
+      },
+      {
+        "dish": "Tom yum seafood",
+        "evidence": "Tom yum seafood soup",
+        "source": "https://www.jasminethaisantaclara.com/",
+        "checked": "2026-12-28",
+        "type": "other"
+      }
+    ]
   }
 ]

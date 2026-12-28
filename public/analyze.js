@@ -15,7 +15,7 @@ function analyze(place, profile) {
   const flags=terms.filter(t=>has(t)&&!hits.some(h=>[h,...(aliases[h]||[])].some(a=>has(a)&&(' '+a+' ').includes(' '+t+' '))));
   const dairy=/\b(milk|dairy|butter|buttermilk|cream|creamy|ghee|yogurt|cheese|whey|casein|parmesan|lactose|milkfat)\b/.test(text.replace(/\b(?:coconut|soy|oat|almond|rice) (?:milk|cream)\b/g,' '));
   const needed={grill:['raw and cooked salmon','salt'],thai:['raw and cooked salmon','jasmine white rice'],skewer:['chicken thighs','salt'],raw:['raw and cooked salmon'],pho:['chicken pho','chicken thighs']}[place.type]||[];
-  const missing=profile?needed.filter(t=>!list.has(t)):[];
+  const missing=profile?needed.filter(t=>!list.has(t)&&!(aliases[t]||[]).some(a=>list.has(a))):[];
   return {hits,flags,dairy,missing};
 }
 if(typeof module!=='undefined')module.exports=analyze;
