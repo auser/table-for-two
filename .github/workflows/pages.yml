@@ -19,13 +19,21 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: .ai-cache
+          key: webllm-${{ hashFiles('tools/model.sha256') }}
+      - name: Stage pinned on-device model and browser runtime
+        run: |
+          npm ci --no-audit --no-fund --ignore-scripts
+          npm run prepare-ai
       - name: Install text PDF reader
         run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Run offline checks
         run: |
           python3 -m unittest discover -s tests
           node --test tests/*.test.cjs
-          for f in public/*.js; do node --check "$f"; done
+          for f in public/*.js public/*.mjs; do node --check "$f"; done
       - uses: actions/cache@v4
         with:
           path: .cache

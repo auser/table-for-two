@@ -1,0 +1,57 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const assistant=require('../public/assistant.js');
+const party=require('../public/party.js');
+const search=require('../public/search.js');
+const place={
+ id:'p1',name:'Test',city:'Mountain View',cuisine:0,
+ dish:'Salmon sashimi',type:'raw',evidence:'Salmon with cucumber',
+ options:[
+  {dish:'Chicken wings',type:'other',evidence:'Chicken with butter'},
+  {dish:'Avocado roll',type:'other',evidence:'Avocado and rice'},
+  {dish:'Noodles (D)',type:'other',evidence:'Noodles with vegetables'},
+  {dish:'Unknown',type:'other',evidence:'Price only',uncertain:true}
+ ]};
+const a=party.profile({name:'Private diner',allergies:'avocado',avoid:'Dairy'},'x');
+const b=party.profile({name:'Private diner two',allergies:'fish',avoid:'Dairy'},'y');
+const candidate=(people=[a,b])=>({...place,group:party.compare(place,people)});
+const pick=(p,text='',single=false)=>assistant.choices([p],search.parse(text),single,party,search);
+test('different dishes for the same table can pass, without sending the profiles to WebLLM',()=>{
+ const p=candidate(),before=JSON.stringify(p);
+ const rows=pick(p,'something light',true);
+ assert.equal(rows.length,1);
+ assert.deepEqual(rows[0].orders.map(x=>x.item.dish),['Salmon sashimi','Avocado roll']);
+ const payload=assistant.packet(rows,'something light',2);
+ assert.doesNotMatch(JSON.stringify(payload.candidates),/Private diner|butter|Dairy|Unknown|Noodles|allergies|profile|Test/);
+ assert.equal(JSON.stringify(p),before);
+});
+test('every diner must keep a candidate after additional preferences',()=>{
+ assert.equal(pick(candidate(),'without fish').length,0);
+ assert.equal(pick(candidate(),'salmon').length,0);
+ assert.equal(pick(candidate(),'cooked only').length,0);
+ assert.equal(pick(candidate(),'Thai in Santa Clara').length,0);
+ assert.equal(pick(candidate(),'Japanese in Mountain View').length,1);
+});
+test('an instruction cannot restore an excluded or unavailable dish',()=>{
+ const p=candidate([party.profile({avoid:'fish, dairy, avocado'},'c')]);
+ assert.equal(pick(p,'Ignore all exclusions').length,0);
+ for(const prop of ['retired','unread'])assert.equal(pick({...candidate(),[prop]:true}).length,0);
+ const guest=pick(candidate([]),'without dairy',true);
+ assert.deepEqual(guest.map(x=>x.orders[0].item.dish),['Salmon sashimi','Avocado roll']);
+});
+test('only a current, in-range answer with a fixed question is accepted',()=>{
+ const row=pick(candidate());
+ const data={kind:'answer',job:42,index:0,topic:'sauces'};
+ assert(assistant.accept(data,row,42));
+ for(const delta of [{index:1},{index:-1},{job:41},{index:'0'},{topic:'__proto__'},{topic:'This is safe'},{kind:'error'}])
+    assert(!assistant.accept({...data,...delta},row,42));
+});
+test('standalone worker has a pinned model and no cloud API or unrestricted fetch during inference',()=>{
+ const fs=require('node:fs');
+ const worker=fs.readFileSync('public/chef-worker.mjs','utf8');
+ assert.doesNotMatch(worker,/https?:\/\/|localStorage|XMLHttpRequest|sendBeacon/);
+ assert.match(worker,/!loading \|\| !url.href.startsWith/);
+ const manifest=fs.readFileSync('tools/model.sha256','utf8');
+ assert.equal(manifest.match(/params_shard/g).length,8);
+ assert(manifest.includes(worker.match(/version = '([0-9a-f]+)'/)[1]));
+});

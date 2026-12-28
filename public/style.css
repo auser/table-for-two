@@ -60,3 +60,22 @@ label.entry{display:block;font-size:.93rem;font-weight:600;margin-top:14px}.entr
 #showMore{display:flex;margin:22px auto}
 .cityBar:empty{display:none}
 
+
+.askLocal{background:#e5ede5;border-color:#cadbce;color:#234e39}
+.askLocal span{font-size:1.16rem}
+#askHere{margin-top:13px;width:100%}
+#assistant{padding:28px;overflow-wrap:anywhere}
+#assistantClose{float:right;position:sticky;top:0;border:1px solid var(--line);font-size:1.55rem}
+#assistant h2{font-size:2rem;margin:7px 0}
+#assistant .small,#aiStatus{margin-top:10px}
+#aiStatus,#appliedAI{color:#254736;font-weight:540}
+#assistant progress{width:100%;accent-color:#254736;margin:10px 0}
+#modelNote{color:var(--faded)}
+#aiControls{display:flex;gap:14px;flex-wrap:wrap}
+#aiControls button{font-size:.86rem;padding:8px 0;text-decoration:underline;color:var(--faded)}
+#answers .box{margin-top:12px}
+#answers h3{margin:5px 0 10px}
+#answers .evidence{margin:4px 0 10px}
+#answers .topChoice{border:1px solid #adc1af;background:#edf3ee}
+#answers .sources{margin:6px 0}
+@media(max-width:660px){#assistant{padding:18px}.actions #assistantOpen{flex-basis:100%}#assistant .btns{align-items:stretch}#assistant .btns button{min-width:125px}}

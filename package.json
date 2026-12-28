@@ -1,0 +1,11 @@
+{
+  "name": "table-for-two",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "prepare-ai": "python3 tools/prepare_ai.py"
+  },
+  "dependencies": {
+    "@mlc-ai/web-llm": "0.2.89"
+  }
+}

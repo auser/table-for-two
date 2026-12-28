@@ -1,0 +1,149 @@
+'use strict';
+const openAssistant=(()=>{
+ const dialog=$('assistant'), field=$('requestAI'), status=$('aiStatus'),run=$('runAI');
+ const hasGPU=typeof navigator!=='undefined'&&!!navigator.gpu&&typeof Worker!=='undefined';
+ let single=null,worker=null,phase='off',job=0,timer=null,rows=[],pending=null;
+
+ function stateAI(next,message){
+   phase=next;status.textContent=message;
+   const busy=next==='loading'||next==='ranking';
+   run.disabled=busy||!hasGPU;
+   run.textContent=next==='loading'?'Loading model…':next==='ranking'?'Comparing…':
+     next==='ready'?'Compare with AI':'Enable AI & compare';
+   $('turnOff').hidden=next==='off';
+   $('turnOff').textContent=busy?'Cancel and unload':'Turn off AI';
+   $('modelProgress').hidden=next!=='loading';
+   field.disabled=busy;
+ }
+ function shutdown(message){
+   clearTimeout(timer);worker?.terminate();worker=null;
+   job++;pending=null;
+   stateAI('off',message);
+ }
+ function clearResults(){
+   $('answers').innerHTML='';$('appliedAI').textContent='';rows=[];
+ }
+ function open(p=null){
+   single=p;
+   clearResults();
+   field.value='';
+   $('assistantScope').textContent=p?'Compare dishes at '+p.name+'.':
+     'Compare the restaurants in your current results. Narrow the list with city and cuisine filters first.';
+   stateAI(phase,phase==='ready'?'AI is ready on this device.':hasGPU?'':'WebGPU is unavailable. Use Compare with rules on this device.');
+   dialog.showModal();dialog.scrollTop=0;
+ }
+ function candidates(){
+   const request=field.value.trim();
+   const source=single?[single]:shown;
+   const q=DinnerSearch.parse(request,source.map(p=>p.city));
+   const eligible=source.filter(p=>allowed(p)&&!blocked(p));
+   const checked=MenuAssistant.choices(eligible,q,!!single,Party,DinnerSearch);
+   const tags=q.labels.slice();
+   if(q.unsupported.length)tags.push('Not checked · '+q.unsupported.join(', '));
+   $('appliedAI').textContent=(activeDiners().length?activeDiners().length+' selected diners':'No saved diners selected')+
+     (tags.length?' / '+tags.join(' / '):'')+'. Only recognized filters and active profiles are enforced.';
+   return checked;
+ }
+ function display(index,topic,ai){
+   // Do not reuse a ranking if the menu or filter context has changed.
+   const fresh=candidates();
+   const key=list=>JSON.stringify(list.map(r=>[r.p.id,r.orders]));
+   if(!rows.length||key(rows)!==key(fresh)){
+     clearResults();status.textContent='The results changed. Compare again to use the latest menus.';return;
+   }
+   const ordered=[index,...rows.map((_,i)=>i).filter(i=>i!==index)];
+   const content=ordered.map((i,rank)=>{
+     const {p,orders}=rows[i];
+     const dishes=orders.map(({name,item})=>'<p>'+(name?esc(name)+' · ':'')+'<b>'+esc(item.dish)+'</b></p>'+
+       '<p class="small muted evidence">'+esc(item.evidence)+'</p>').join('');
+     return '<section class="box '+(rank?'':'topChoice')+'">'+
+       (!rank?'<div class="over">'+(ai?'AI pick to ask about':'First rules-based option')+'</div>':'')+
+       '<h3>'+esc(p.name)+'</h3>'+dishes+
+       (!rank?'<p><b>Ask the kitchen</b></p><p>'+esc(MenuAssistant.topics[topic])+'</p>':'')+
+       (!single?'<button class="outline" data-result="'+i+'">View menu and checks</button>':'')+'</section>';
+   }).join('');
+   $('answers').innerHTML='<p class="warn">Menu leads only. Confirm every ingredient and shared equipment directly with the kitchen.</p>'+content;
+ }
+ function baseline(reason){
+   if(rows.length)display(0,MenuAssistant.fallback(rows[0]),false);
+   status.textContent=reason;
+ }
+ function fail(reason){
+   shutdown(reason);
+   baseline(reason+' Showing the rules-based comparison.');
+ }
+ function rank(){
+   clearTimeout(timer);
+   stateAI('ranking','Comparing '+rows.length+' options on this device…');
+   timer=setTimeout(()=>fail('Local inference timed out.'),420000);
+   worker.postMessage(pending);
+ }
+ function start(){
+   stateAI('loading','Loading Qwen in this browser. You can cancel at any time.');
+   $('modelProgress').removeAttribute('value');
+   timer=setTimeout(()=>fail('Model loading timed out.'),300000);
+   try{
+     const instance=new Worker('./chef-worker.mjs?v=1',{type:'module'});
+     worker=instance;
+     worker.onerror=()=>{if(worker===instance)fail('The local model could not start.')};
+     worker.onmessage=({data})=>{
+       if(worker!==instance)return;
+       if(data.kind==='progress'){
+         if(Number.isFinite(data.fraction))$('modelProgress').value=data.fraction;
+       }else if(data.kind==='ready')rank();
+       else if(data.kind==='unsupported')fail('No compatible WebGPU adapter was found.');
+       else if(data.kind==='failed')fail(data.stage==='load'?'Model unavailable. Check storage, connection and WebGPU.':'The model could not complete the comparison.');
+       else if(MenuAssistant.accept(data,rows,job)){
+         clearTimeout(timer);pending=null;
+         stateAI('ready','AI selected a dish or group order and a kitchen question. Compared '+rows.length+' options. Confirm its fit before ordering.');
+         display(data.index,data.topic,true);
+       }else fail('The model response could not be verified.');
+     };
+     worker.postMessage({kind:'init'});
+   }catch{fail('Web workers are unavailable.')}
+ }
+ function compare(useAI){
+   if(phase==='loading'||phase==='ranking')shutdown('');
+   clearResults();
+   rows=candidates();
+   if(!rows.length){
+     status.textContent='No option passed all checks. Review the menu details and contact the kitchen. No AI recommendation was made.';
+     return;
+   }
+   if(!useAI||!hasGPU){
+     baseline('Rules only. Descriptive preferences are not ranked.');return;
+   }
+   pending=MenuAssistant.packet(rows,field.value.trim()||'Simple preparation with clearly described ingredients',++job);
+   if(phase==='ready')rank();else start();
+ }
+ $('assistantOpen').onclick=()=>open();
+ $('assistantClose').onclick=()=>dialog.close();
+ dialog.onclose=()=>{
+   if(phase==='ranking'||phase==='loading')shutdown('');
+   field.value='';single=null;clearResults();
+ };
+ field.oninput=()=>{clearResults();status.textContent=hasGPU?'':'WebGPU is unavailable. Compare with rules instead.'};
+ run.onclick=()=>compare(true);
+ $('rulesOnly').onclick=()=>compare(false);
+ $('turnOff').onclick=()=>{shutdown('Model unloaded. Dietary checks remain active.');clearResults()};
+ $('answers').onclick=e=>{
+   const b=e.target.closest('[data-result]');
+   if(!b)return;
+   const p=rows[+b.dataset.result]?.p;
+   if(p){dialog.close();detail(p)}
+ };
+ $('clearModel').onclick=async()=>{
+   shutdown('Removing cached model files…');clearResults();
+   const prefix=new URL('./ai-runtime/',location.href).href;
+   try{
+     for(const name of await caches.keys()){
+       if(!name.startsWith('webllm/'))continue;
+       const cache=await caches.open(name);
+       for(const r of await cache.keys())if(r.url.startsWith(prefix))await cache.delete(r);
+     }
+     status.textContent='WebLLM model cache cleared. Saved diners and notes are unchanged.';
+   }catch{status.textContent='Unable to clear the model cache in this browser.'}
+ };
+ return open;
+})();
+

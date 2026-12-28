@@ -21,6 +21,16 @@ The frontend remains on GitHub Pages. The companion API at https://table-for-two
 3. Open a card to compare the menu evidence and alternatives. **Copy call script** prepares a request using guest numbers without names. It includes restrictions. Review it before sharing. Confirm recipe and equipment details for the whole group.
 4. Download an individual profile from Edit if you want to transfer it between devices. Imported JSON and original lists can be reviewed before saving.
 
+## Optional on-device assistant
+
+Select the diners and set exclusions in **Diners**. Use **Menu assistant** to compare current search results, or **Compare dishes on this menu** inside one restaurant. Describe a preference such as “something warm with broth”. Add a restriction in Diners if it matters. Free text can be misunderstood. The label under the controls shows recognized filters. City lookup is separate.
+
+The normal checks run first. The assistant considers up to six choices with a dish per selected diner. A typed preference may narrow the eligible set. The local model can only choose an existing option and a kitchen question from a fixed list. It cannot create evidence, remove a profile restriction or write a kitchen confirmation. If nothing qualifies, no recommendation is made. The comparison uses menu excerpts and cannot establish safety or answer questions about atmosphere, hours or prices. Ask the kitchen directly.
+
+**Enable AI & compare** starts a dedicated worker using WebLLM 0.2.89 with Qwen2.5-0.5B-Instruct (MLC q4f32_1). A compatible WebGPU browser and sufficient GPU memory are required. The first load is about 300 MB. Only the static model and runtime files are requested from GitHub Pages. The model gets the preference and short excerpts, without stored names, food profiles or kitchen notes. No prompts go to a remote model. **Compare with rules** works without AI. Turn off AI to release the worker. Remove cached model clears this app’s WebLLM Cache Storage entries. Browser HTTP caching is separate.
+
+The Pages workflow installs the pinned runtime from package-lock.json and stages model weights, tokenizer, configuration and WebAssembly verified against tools/model.sha256. The generated public/ai-runtime directory is excluded from git. See [Qwen](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct), [MLC conversion](https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f32_1-MLC) and [WebLLM](https://github.com/mlc-ai/web-llm). The deployed runtime includes the Apache 2.0 license and attribution.
+
 ## Plain-English search
 
 Examples include “sushi in Mountain View without peanuts”, “Thai in Santa Clara”, “chicken in San José”, “vegetarian in the South Bay” and “phở for everyone”. The browser interprets phrases with a small, deterministic English parser. Read the interpretation under the search box. Search restrictions apply to everyone temporarily. Use separate profiles for different diets. Plain-English filters search the current results. Use the separate city field to start a live lookup. It does not check hours, proximity, price, booking availability or real-time restaurant status. Any city can be entered for a personal place.
@@ -39,9 +49,11 @@ The comparison uses keyword and phrase matching, not complete ingredient extract
 
 ## Run and deploy
 
-Use Python 3.11+, Node 20+, curl and Poppler's pdftotext. There are no package installation steps for the application.
+Use Python 3.11+, Node 20+, curl and Poppler's pdftotext. The regular site works without npm. To use the AI locally, run the first two commands below to prepare the model assets.
 
 ```sh
+npm ci --ignore-scripts
+npm run prepare-ai
 python3 -m unittest discover -s tests
 node --test tests/*.test.cjs
 python3 tools/refresh.py

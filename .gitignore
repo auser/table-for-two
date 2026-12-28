@@ -8,3 +8,6 @@ profile*.json
 public/catalog.json
 __pycache__/
 .DS_Store
+node_modules/
+.ai-cache/
+public/ai-runtime/
