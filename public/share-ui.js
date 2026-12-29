@@ -13,7 +13,7 @@ function shareProfile(d,includeName=false){
    (syncAllowed?'<div class="pinShare"><div class="checks"><label><input id="keepSync" type="checkbox" autocomplete="off"> Keep in sync</label></div>'+
     '<p id="syncScope" class="small"></p><p class="small">One phone can accept within 24 hours. Updates are encrypted on this device. The other phone checks every minute while open. Stop any time in Diners. Copies already saved may remain. Reconnect after 60 days of sender inactivity.</p></div>':
     '<p class="small muted">One-time copy. Manage existing connections in Diners.</p>')+
-   '<p class="small muted">One diner only. No kitchen notes, favorites or other diners.</p><div class="box" id="preview"></div>'+
+   '<p class="small muted">One diner only. No kitchen notes, favorites or other diners. After pairing, you can both opt into shared restaurant picks in Saved.</p><div class="box" id="preview"></div>'+
    '<button class="primary" id="makeProfile">Create private link &amp; QR</button>'+
    '<details><summary>Share an unencrypted file instead</summary><p class="small muted">The file excludes your starting point. Anyone with the JSON file can read your preferences. Send privately and use Diners → Import.</p>'+
    '<div class="btns"><button class="primary" id="sendFile">Share file</button><button class="outline" id="downloadFile">Download file</button></div></details>');

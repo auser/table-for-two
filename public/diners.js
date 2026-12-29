@@ -12,12 +12,14 @@ function managePeople(){
  const points='<div class="pinShare"><strong>Meet halfway</strong>'+
    '<p class="small">'+(mine?'My place saved':'Set your own starting point')+(theirs?' · Their place saved':' · A friend can send theirs with their preferences.')+'</p>'+
    '<div class="btns"><button class="outline" id="setMyPlace">'+(mine?'Change my place':'Set my place')+'</button>'+
+   '<button class="outline" id="setTheirPlace">'+(theirs?'Change their place':'Set their place')+'</button>'+
    (mine&&theirs?'<button id="planHalfway" class="primary">Plan halfway</button>':'')+'</div>'+
    (theirs?'<button id="removeTheirPin" class="text">Forget their place</button>':'')+'</div>';
  const list=state.people.map((d,i)=>'<div class="personRow"><label><input type="checkbox" data-member="'+i+'" '+(d.active?'checked':'')+'> '+shortName(d)+'</label><button class="outline" data-profile="'+i+'" aria-label="Share preferences for '+shortName(d)+'">Share</button><button class="outline" data-edit="'+i+'" aria-label="Edit '+shortName(d)+'">Edit</button></div>').join('');
  show('<div class="over">Group dining</div><h2 id="dt">Who’s eating?</h2><p class="muted">Check the diners joining this meal. Each person can have a different dish.</p><div id="members">'+list+'</div><div class="btns"><button id="createPerson" class="primary">Add a diner</button><button id="done" class="outline">Done</button></div>'+Pairing.controls()+points+'<label class="entry">Import a shared profile or food list<input id="import" type="file" accept=".json,application/json"></label><div id="result" role="status"></div><p class="muted small">Use nicknames and ask before recording someone’s restrictions. Profiles are stored here. Sharing and encrypted sync are optional. Anyone with access to this browser profile can read it.</p>');
  Pairing.bind();
  $('setMyPlace').onclick=()=>setMyPlace(managePeople);
+ $('setTheirPlace').onclick=()=>setMyPlace(managePeople,'Their place');
  if(mine&&theirs)$('planHalfway').onclick=()=>editPlan(trip,'both');
  if(theirs)$('removeTheirPin').onclick=()=>{
    try{

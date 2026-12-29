@@ -49,7 +49,7 @@ function catalog(q=query()){
    });
  }
  const archive=Object.values(state.archive||{}).filter(p=>!current.some(x=>x.id===p.id)).map(p=>({...p,retired:true,fresh:false}));
- return current.concat(archive).map(p=>{
+ return current.concat(archive,Together.extras(current.concat(archive))).map(p=>{
   return {...p,group:Party.compare(p,diners,q.foods)};
  });
 }
@@ -90,6 +90,7 @@ $('where').innerHTML=icon('pin')+'<select aria-label="Area" id="area"></select>'
 $('find').innerHTML=icon('search')+'<input type="search" maxlength="175" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Sushi in Mountain View" aria-label="Search dishes, cities and restrictions" id="search">';
 function render(){
  updateFeed();
+ Together.panel();
  const city=$('area').value;
  const q=query();
  const entries=catalog(q);
@@ -106,7 +107,7 @@ function render(){
 
  $('chips').innerHTML=['All',...types].map((t,i)=>'<button class="chip" data-cat="'+(i-1)+'" aria-pressed="'+(category===i-1)+'">'+t+'</button>').join('');
  const a=$('area').value;
- const browsing=planFilter(entries.filter(p=>(!saved||isSaved(p.id))&&(category<0||category===p.cuisine)&&
+ const browsing=planFilter(entries.filter(p=>(!saved||Together.matches(p.id))&&(category<0||category===p.cuisine)&&
    (!a||(a==='pen'?DinnerSearch.regions.Peninsula.includes(p.city):a==='south'?DinnerSearch.regions['South Bay'].includes(p.city):p.city===a))&&
    DinnerSearch.matches(p,discovery?{...q,text:[]}:q)&&
    (saved||!p.retired)&&(!$('autoOnly').checked||p.id.startsWith('osm'))&&
@@ -129,18 +130,20 @@ function render(){
  const fav=isSaved(p.id),log=currentLog(p),g=p.group,flag=blocked(p)||g.conflicts>0;
  const badge=p.unread?(p.tried?'Unavailable':'Unchecked'):p.retired?'Archived':blocked(p)?'Cannot accommodate':g.conflicts?g.conflicts+' with conflicts':
   log.ingredients==='yes'&&log.equipment==='yes'?'Recheck on visit':g.diners.length?g.leads+'/'+g.diners.length+' with leads':'Call ahead';
- return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body">'+(p.rankLabel?'<div class="rankLabel">'+esc(p.rankLabel)+'</div>':'')+'<div class="meta"><b>'+esc(p.live?p.kind:types[p.cuisine])+'</b> · '+esc(p.area?p.area+', SF':p.city)+'</div>'+hoursLine(p)+'<h2>'+esc(p.name)+'</h2>'+(g.items.some(x=>x.agreement==='match')?'<p class="small findings">Cross-checked menu · Confirm with kitchen</p>':'')+(p.unread?'<p class="menuState">'+esc(p.dish)+' · View website</p>':groupCard(p))+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">'+(p.unread?'View place':'View menu')+'</button></div></div></article>';
+ return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="'+(Together.enabled()&&Sharing.validId(p.id)&&!fav?'Save and share ':'Save ')+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body">'+Together.badge(p.id)+(p.rankLabel?'<div class="rankLabel">'+esc(p.rankLabel)+'</div>':'')+'<div class="meta"><b>'+esc(p.live?p.kind:types[p.cuisine])+'</b> · '+esc(p.area?p.area+', SF':p.city)+'</div>'+hoursLine(p)+'<h2>'+esc(p.name)+'</h2>'+(g.items.some(x=>x.agreement==='match')?'<p class="small findings">Cross-checked menu · Confirm with kitchen</p>':'')+(p.unread?'<p class="menuState">'+esc(p.dish)+(p.url?' · View website':' · Check listing')+'</p>':groupCard(p))+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">'+(p.unread?'View place':'View menu')+'</button></div></div></article>';
  }).join('')||'<div class="empty"><h2>'+(task?trip.drive&&!task.scanning?'Comparing drives…':'Checking restaurants…':saved?'No saved places here':'No matches yet')+'</h2><p>'+(task?'Menus will appear as they are read.':trip.drive?'Check the drive limits and arrival time, or try another cuisine. Only places with routes for all drivers can appear.':areaSearch?'Adjust the filters or try a wider radius. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>';
 }
-function reset(mode=false){leaveCity();trip={mode:'any'};for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}
+function reset(mode=false){Together.reset();leaveCity();trip={mode:'any'};for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}
 const optionsToggle=$('optionsToggle');
 optionsToggle.onclick=()=>optionsToggle.setAttribute('aria-expanded',optionsToggle.getAttribute('aria-expanded')!=='true');
-$('all').onclick=()=>reset();$('saved').onclick=()=>reset(true);
+$('all').onclick=()=>reset();$('saved').onclick=()=>{reset(true);if(Pairing.load('send')&&!Pairing.load('send').paired)Pairing.kick('send')};
 $('showMore').onclick=()=>{visibleCount+=36;render()};
 $('area').onchange=render;$('search').oninput=()=>{clearDiscovery();render()};
 $('chips').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){category=Number(b.dataset.cat);if(trip.drive)applyPlan(trip);else updateCuisine();$('chips').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
-function heart(id,p=shown.find(x=>x.id===id)){state.saved=isSaved(id)?state.saved.filter(v=>v!==id):[...state.saved,id];if(p)remember(p);persist();render()}
+function heart(id,p=shown.find(x=>x.id===id)){state.saved=isSaved(id)?state.saved.filter(v=>v!==id):[...state.saved,id];if(p){remember(p);Together.choose(p,isSaved(id))}persist();render()}
 $('grid').onclick=e=>{
+ const vote=e.target.closest('[data-vote]');
+ if(vote){Together.toggle(vote.dataset.vote,shown.find(p=>p.id===vote.dataset.vote));return}
  const save=e.target.closest('[data-save]');
  if(save){heart(save.dataset.save);return}
  const card=e.target.closest('[data-place]');
@@ -225,6 +228,8 @@ function detail(p,checks=reviewFor(p)?.checks){
  const caution=p.live?'Automatic extraction can miss ingredients. Check the source and confirm the full recipe and shared equipment.':p.type==='pho'?'Recipes vary. Review the entire broth and chicken seasoning and confirm the exact noodles. A familiar dish name alone cannot establish a match.':p.type==='raw'?'This request uses raw fish. Choose cooked salmon instead if raw fish is unsuitable.':'Ask for the exact preparation below. The standard sides and seasonings may differ.';
  show('<div class="over">'+esc(p.live?p.kind:types[p.cuisine])+' · '+esc(p.location||p.city)+'</div><h2 id="dt">'+esc(p.name)+'</h2><p class="muted">'+esc([p.address,p.city].filter(Boolean).join(', '))+'</p>'+hoursLine(p,true)+
  '<div class="btns">'+(p.phone?'<a class="link primary" href="tel:'+(p.live?'':'+1')+p.phone+'">'+icon('phone',16)+' '+(p.live?esc(p.phone):p.phone.replace(/(\d{3})(\d{3})(\d{4})/,'$1-$2-$3'))+'</a>':'')+(p.url?link(p.source||p.url,p.unread?'Website':'Menu'):'')+link(maps(p.coordinates?p.coordinates.join(','):[p.name,p.address,p.city].join(' ')),'Map')+'<button class="outline" id="fav"></button>'+(Sharing.validId(p.id)?'<button class="outline" id="shareOne">Share place</button>':'')+'</div>'+(checks||p.unread||p.reviewOnly?'':'<button class="outline askLocal" id="askHere">✦ Compare dishes on this menu</button>')+
+ '<div id="sharedVote" data-place="'+esc(p.id)+'">'+Together.badge(p.id)+'</div>'+
+ (p.unread&&p.coordinates&&Together.theirs(p.id)&&!areaSearch?'<button class="outline" id="lookupVote">Check public listing &amp; menu</button>':'')+
  reviewPanel(checks)+'<p class="muted small" style="margin-top:14px">'+esc(p.note)+'</p>'+(p.unread?(areaSearch&&!p.fromShare?'<button class="outline" id="readPlace">Check this menu</button>':''):groupDetails(p))+'<div class="warn">'+(blocked(p)?'Your notes say the kitchen cannot accommodate this request. ':!allowed(p)?'At least one request needs a different dish or more information. ':'')+caution+'</div>'+
  '<div class="box"><h3>Ask the kitchen</h3>'+script(p,checks).split('\n\n').map(s=>'<p>'+esc(s)+'</p>').join('')+'<button class="outline" id="copy">'+icon('copy',17)+'Copy call script</button></div>'+
  '<h3>Kitchen notes</h3><p class="small muted">'+(log.prior?'Older notes are preserved. Recheck for this group and menu.':'Confirm for the whole group. Recheck each visit.')+'</p><div class="two">'+choice('ingredients','Ingredients match')+choice('equipment','Prep meets your needs')+'</div>'+
@@ -241,7 +246,9 @@ function detail(p,checks=reviewFor(p)?.checks){
      if(!areaSearch.paused)await scanMenus(signal);
    });
  };
- const update=()=>{$('fav').innerHTML=icon('heart',17,isSaved(p.id))+(isSaved(p.id)?'Saved':'Save');$('fav').setAttribute('aria-pressed',isSaved(p.id));$('another').disabled=!shown.some(x=>x.id!==p.id&&allowed(x)&&!blocked(x))};
+ if($('lookupVote'))$('lookupVote').onclick=e=>Together.lookup(p,e.currentTarget);
+ $('sharedVote').onclick=e=>{if(e.target.closest('[data-vote]')){Together.toggle(p.id,p);update()}};
+ const update=()=>{$('sharedVote').innerHTML=Together.badge(p.id);$('fav').innerHTML=icon('heart',17,isSaved(p.id))+(isSaved(p.id)?'Saved':Together.enabled()&&Sharing.validId(p.id)?'Save & share':'Save');$('fav').setAttribute('aria-pressed',isSaved(p.id));$('another').disabled=!shown.some(x=>x.id!==p.id&&allowed(x)&&!blocked(x))};
  if($('shareOne'))$('shareOne').onclick=()=>sharePicks(p);
  update();$('fav').onclick=()=>{heart(p.id,p);update()};
  $('copy').onclick=async()=>{if(await copy(script(p,checks)))$('copy').textContent='Copied'};

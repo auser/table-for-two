@@ -271,3 +271,20 @@ dialog{overscroll-behavior:contain}
 .syncActions .text{min-height:40px;margin-block:2px}
 #dinerForm :disabled{opacity:.85}
 #syncTarget{max-width:100%}
+#pickPanel{margin:0 0 20px;padding:16px 18px;border:1px solid #cfdfd4;border-radius:16px;background:#f1f6ef;color:#214737}
+#pickPanel p{margin:8px 0;line-height:1.5}
+#pickPanel .btns{margin:8px 0 0}
+#pickPanel .syncActions{align-items:center}
+#pickPanel .syncActions button,.vote button{font-size:.88rem}
+.pickTabs,.vote{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pickTabs .chip[aria-pressed=true]{background:#254736;color:white;border-color:#254736}
+.vote{justify-content:space-between;font-size:.9rem;color:#254736;margin-bottom:8px}
+.vote:empty{display:none}
+.vote button{min-height:40px;padding:5px 0}
+.vote strong{background:#e6f1e6;border-radius:8px;padding:6px 9px}
+#pickHint{margin:0 0 12px;color:#254736}
+@media(max-width:480px){
+ #pickPanel{padding:12px}
+ .pickTabs{gap:5px}
+ .pickTabs .chip{flex:1;min-height:44px;padding:6px;font-size:.86rem}
+}

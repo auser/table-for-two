@@ -1,5 +1,5 @@
 // Capability-based relay. No account, diner fields, decryption keys or
-// coordinates here. Only the current ciphertext is kept at each path.
+// coordinates here. Only the latest profile and each side’s latest pick list are kept.
 import {createHash,timingSafeEqual} from 'node:crypto';
 
 const origin='https://auser.github.io';
@@ -12,7 +12,7 @@ const payload=s=>typeof s==='string'&&s.length>=60&&s.length<=72000&&/^[A-Za-z0-
 const day=86400000;
 export async function relay(body,store,now=Date.now()){
  const {op,id,token,invite,rev,box}=body||{};
- const fields={create:['invite','box'],claim:['invite'],read:['rev'],write:['rev','box'],status:[],stop:[]};
+ const fields={create:['invite','box'],claim:['invite'],read:['rev'],write:['rev','box'],status:[],picks:['rev','seen','box'],stop:[]};
  if(!secret(token)||!secret(id)||!Object.hasOwn(fields,op)||typeof op!=='string'||
     Object.keys(body).some(k=>!['op','id','token',...fields[op]].includes(k)))fail(400);
  const digest=hash(token);
@@ -40,6 +40,24 @@ export async function relay(body,store,now=Date.now()){
      await store.save(path,{reader:digest,rev:record.rev,box:record.box,until:now+60*day},etag);
    }
    return {rev:record.rev,box:record.box};
+ }
+ if(op==='picks'){
+   // Authenticate the side from the credential. Neither side can overwrite
+   // the other's picks. Pick activity never extends profile retention.
+   if(!record.reader||(!writer&&!reader))fail(403);
+   const {seen}=body;
+   if(![rev,seen].every(v=>Number.isSafeInteger(v)&&v>=0))fail(400);
+   const own=writer?'fromSender':'fromRecipient';
+   const other=record[writer?'fromRecipient':'fromSender']||{rev:0};
+   let version=record[own]?.rev||0;
+   if(box!==undefined){
+     if(!payload(box))fail(400);
+     if(rev===version+1){
+       await store.save(path,{...record,[own]:{rev,box}},etag);
+       version=rev;
+     }else return {rev:version,conflict:true};
+   }
+   return {rev:version,other:other.rev===seen?{rev:seen}:other};
  }
  if(op==='read'){
    if(!reader)fail(403);

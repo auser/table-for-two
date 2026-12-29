@@ -30,7 +30,7 @@ const Pairing=(()=>{
      body:JSON.stringify({op,id:pair.id,token:pair.token,...data})});
    const result=await response.json();
    if(!response.ok)throw Object.assign(Error(),{status:result?.error===response.status?response.status:503});
-   if(op==='stop'?result?.stopped!==true:!Number.isSafeInteger(result?.rev)||result.rev<1)throw Error();
+   if(op==='stop'?result?.stopped!==true:!Number.isSafeInteger(result?.rev)||result.rev<(op==='picks'?0:1))throw Error();
    return result;
  }
  function outgoing(pair){
@@ -107,7 +107,7 @@ const Pairing=(()=>{
    state.people=people;
    updatePin(record,latest.start);
    store('receive',record);
-   issues.receive='';notice='';display();
+   issues.receive='';notice='';display();Together.panel();
  }
  function pinChanged(slot){
    if(slot==='My place'&&load('send')?.pin)kick('send');
@@ -119,13 +119,13 @@ const Pairing=(()=>{
  function clear(role,pair){
    if(!current(role,pair))return;
    if(role==='receive')updatePin(pair,undefined);
-   store(role,null);issues[role]='';
+   store(role,null);Together.clear(pair.id);Together.panel();issues[role]='';
    notice=role==='send'?'Sharing ended. Previously saved copies may remain.':'Sync ended. Last saved preferences kept. Check with the diner before using them.';
  }
  function stop(role){
    const p=load(role);
    if(!p)return;
-   p.stop=true;store(role,p);
+   p.stop=true;store(role,p);Together.clear(p.id);
    issues[role]='Stopping…';display();kick(role);
  }
  async function send(pair,force){
@@ -158,6 +158,7 @@ const Pairing=(()=>{
      store('send',{...pair,rev:reply.rev,fingerprint:null});kick('send');return;
    }
    store('send',{...pair,checked:Date.now(),paired:reply.paired,rev:reply.rev,fingerprint});
+   if(!pair.paired&&reply.paired)Together.panel();
  }
  async function receive(pair){
    const data=await request(pair,'read',{rev:pair.rev});
@@ -289,6 +290,7 @@ const Pairing=(()=>{
      }
      if(e.key?.startsWith(prefix))display();
    });
+   Together.init(request);
    window.setInterval(check,60000);
    display();check();
  }

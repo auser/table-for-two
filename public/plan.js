@@ -30,11 +30,11 @@ function forgetPin(slot,expected,remote=false){
  if(!remote)Pairing.pinChanged(slot);
  if(trip.point?.name===slot||trip.point?.name==='Halfway'&&slot!=='Date spot')clearPlan();
 }
-function placeFields(){
+function placeFields(theirs=false){
  return (
   '<div class="pinSearch"><label class="entry">Bay Area place or coordinates<input autocomplete="off" spellcheck="false" maxlength="150" id="address" placeholder="Ferry Building, SF"></label>'+
   '<button class="outline" type="button" id="findPin">Find place</button></div>'+
-  '<p class="small muted">Find place sends place names or addresses to Photon. For privacy, use your location or paste latitude, longitude. Nearby searches use a rounded point.</p>'+
+  '<p class="small muted">Find place sends addresses and landmarks to Photon. '+(theirs?'Paste coordinates to skip address lookup.':'Use your location or paste coordinates to skip address lookup.')+'</p>'+
   '<div id="pinList"></div><p role="status" class="small" id="pinFeedback"></p>');
 }
 function connectPlaceLookup(form,choose){
@@ -101,13 +101,15 @@ function pinNotice(){
  return typeof Pairing!=='undefined'&&Pairing.load('send')?.pin?
    '<p class="warn">Saving My place shares the new rounded pin with your connected diner. You can stop location sharing in Diners.</p>':'';
 }
-function setMyPlace(back){
- const current=pins()['My place'];
- show('<div class="over">Starting point</div><h2 id="dt">Set my place</h2>'+
-   '<p>Choose where you’ll leave from. A nearby landmark keeps your home address private.</p>'+
-   '<form id="myPlaceForm"><button id="locateMe" class="outline" type="button">'+icon('pin')+' Use my location</button>'+
-   placeFields()+(pinNotice()||'<p class="small muted">This saves a fixed pin in this browser. You decide separately whether to share it.</p>')+
-   '<div class="btns"><button class="primary" id="saveMyPlace" disabled>'+(current?'Replace My place':'Save as My place')+'</button>'+
+function setMyPlace(back,slot='My place'){
+ const current=pins()[slot],theirs=slot==='Their place';
+ const warning=theirs?(Pairing.load('receive')?.pin?
+   '<p class="warn">Replacing this pin stops automatic location updates on this phone. Their food preferences will still sync.</p>':''):pinNotice();
+ show('<div class="over">Starting point</div><h2 id="dt">Set '+slot.toLowerCase()+'</h2>'+
+   '<p>'+(theirs?'Enter a starting point they’ve agreed to share. This saves it on your phone only.':'Choose where you’ll leave from. You can use a nearby landmark.')+'</p>'+
+   '<form id="myPlaceForm">'+(theirs?'':'<button id="locateMe" class="outline" type="button">'+icon('pin')+' Use my location</button>')+
+   placeFields(theirs)+warning+
+   '<div class="btns"><button class="primary" id="saveMyPlace" disabled>'+(current?'Replace ':'Save as ')+slot+'</button>'+
    '<button type="button" class="outline" id="cancelPlace">Cancel</button></div></form>');
  const form=$('myPlaceForm'),feedback=$('pinFeedback'),save=$('saveMyPlace');
  let selected;
@@ -115,14 +117,14 @@ function setMyPlace(back){
    lookup.reset();selected=point;save.disabled=false;
    feedback.textContent=label||'Selected '+(point.name==='Use my location'?'current location':'coordinates')+' · '+point.lat.toFixed(3)+', '+point.lng.toFixed(3);
  });
- $('locateMe').onclick=()=>{selected=null;save.disabled=true;lookup.locate()};
+ if(!theirs)$('locateMe').onclick=()=>{selected=null;save.disabled=true;lookup.locate()};
  $('address').addEventListener('input',()=>{selected=null;save.disabled=true});
  $('cancelPlace').onclick=()=>back();
  form.onsubmit=e=>{
    e.preventDefault();
    if(!selected||!lookup.ready())return;
-   try{writePin('My place',selected,current)}
-   catch{feedback.textContent='Could not save. Check browser storage and reopen My place.';return}
+   try{writePin(slot,selected,current)}
+   catch{feedback.textContent='Could not save. Check browser storage and reopen the starting point.';return}
    back();
  };
 }
@@ -170,7 +172,7 @@ function startDrive(next,main){
    cityStatus('Finding a starting point along the driving route…');
    render();
    if(saved){
-     await routeMenus(catalog().filter(p=>isSaved(p.id)),signal);
+     await routeMenus(catalog().filter(p=>Together.matches(p.id)),signal);
      cityStatus('');
      return;
    }

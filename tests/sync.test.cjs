@@ -86,3 +86,47 @@ test('updates never extend the claim window and reads never extend retention',as
  await assert.rejects(send('read',reader,{rev:1},day*60),{status:410});
  assert.equal(saved(),undefined);
 });
+
+const Picks=require('../public/pick-list');
+
+test('only explicit public restaurant references cross the pairing',async()=>{
+ const item=Picks.entry({id:'osmn123',name:'Restaurant',coordinates:[37.356212,-122.033398],
+   cuisine:2,city:'private origin',url:'https://example.org',notes:'private',group:{allergies:'test'}});
+ assert.deepEqual(item,{id:'osmn123',name:'Restaurant',point:[37.3562,-122.0334],cuisine:2});
+ assert.deepEqual(Picks.entry({id:'p7',name:'Restaurant',phone:'123'}),{id:'p7'});
+ for(const data of [[{id:'u123'}],[item,item],[{...item,url:'link'}],[{...item,point:[37.12345,0]}],[{id:'p3',name:'fake'}]])
+   assert.throws(()=>Picks.validate(data));
+ assert.deepEqual(Picks.overlap([{id:'p7'},item],[{...item,name:'Changed'}, {id:'p8'}]),[item]);
+});
+
+test('same pairing exchanges two independent pick lists without changing profile revisions',async()=>{
+ const {writer,reader,send,invite,saved,box}=await fixture();
+ const mine=[{id:'p2'},{id:'p3'}],theirs=[{id:'p3'}];
+ const a=await Box.sealPicks(writer,1,mine,'send');
+ const b=await Box.sealPicks(writer,1,theirs,'receive');
+ const poll={rev:0,seen:0};
+ await assert.rejects(send('picks',writer.token,poll),{status:403});
+ await send('claim',reader,{invite});
+ const until=saved().until;
+ await assert.rejects(send('picks',Box.secret(),poll),{status:403});
+ await assert.rejects(send('picks',reader,{...poll,role:'send'}),{status:400});
+ await send('picks',writer.token,{rev:1,box:a,seen:0});
+ const response=await send('picks',reader,{rev:1,box:b,seen:0},day);
+ assert.deepEqual(await Box.openPicks(writer,response.other,'send'),mine);
+ await assert.rejects(Box.openPicks(writer,response.other,'receive'));
+ await assert.rejects(Box.open(writer,response.other));
+ assert.equal(saved().until,until);
+ assert.equal(saved().box,box);
+ assert.deepEqual(await send('picks',reader,{rev:1,seen:1}),{rev:1,other:{rev:1}});
+ assert.deepEqual(await send('picks',reader,{rev:1,box:a,seen:0}),{rev:1,conflict:true});
+ await send('write',writer.token,{rev:2,box});
+ const read=await send('picks',writer.token,{rev:1,seen:0});
+ assert.deepEqual(await Box.openPicks(writer,read.other,'receive'),theirs);
+ const remove=await Box.sealPicks(writer,2,[],'receive');
+ await send('picks',reader,{rev:2,seen:1,box:remove});
+ const empty=await send('picks',writer.token,{rev:1,seen:1});
+ assert.deepEqual(await Box.openPicks({...writer,rev:1},empty.other,'receive'),[]);
+ assert.equal(saved().fromSender.box,a);
+ await send('stop',reader);
+ await assert.rejects(send('picks',writer.token,poll),{status:404});
+});
