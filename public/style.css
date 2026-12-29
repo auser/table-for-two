@@ -216,3 +216,10 @@ dialog{overscroll-behavior:contain}
  .personRow button{flex:auto}
  .btns{flex-wrap:wrap}
 }
+
+#makeProfile{width:100%;margin:16px 0 8px;min-height:48px}
+#qrArea{text-align:center;margin:12px auto}
+#qr{display:block;width:min(100%,420px);margin:0 auto 6px;image-rendering:pixelated}
+#unlockCode{display:block;margin:12px 0;padding:12px 4px;background:#e5ede5;color:#234e39;text-align:center;font:600 clamp(.95rem,4.2vw,1.35rem) monospace;border-radius:12px;user-select:all}
+#keyInput{font-family:monospace}
+#preview{max-height:36dvh;overflow:auto}

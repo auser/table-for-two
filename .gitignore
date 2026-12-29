@@ -11,3 +11,4 @@ __pycache__/
 node_modules/
 .ai-cache/
 public/ai-runtime/
+public/qrcode.mjs

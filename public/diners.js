@@ -32,7 +32,7 @@ function editDiner(index=-1,initial){
  const selected=x=>avoid.some(t=>t.toLowerCase()===x.toLowerCase());
  const buttons=shortcuts.map(t=>'<button type="button" class="chip" aria-pressed="'+selected(t)+'">'+t+'</button>').join('');
  const list=Object.values(d.foods).join(' · ');
- show('<div class="over">Diner profile</div><h2 id="dt">'+(old?'Edit diner':'Add a diner')+'</h2><form id="dinerForm">'+
+ show('<div class="over">Diner profile</div><h2 id="dt">'+(old?'Edit diner':initial?'Review shared diner':'Add a diner')+'</h2>'+(initial?'<p class="small muted">Check the sender and every restriction before saving. This creates a new diner in this browser. It won’t replace an existing profile.</p>':'')+'<form id="dinerForm">'+
  '<label class="entry">Name or nickname<input required maxlength="40" id="personName" placeholder="e.g. Sam" value="'+esc(d.name.trim())+'"></label>'+
  '<label class="entry">Food allergies<input id="allergies" placeholder="e.g. peanuts, milk" value="'+esc(d.allergies)+'"></label><div class="small muted">Separate terms with commas. Allergy requests always include cross-contact questions.</div>'+
  '<h3>Foods to avoid</h3><div id="shortcuts">'+buttons+'</div>'+

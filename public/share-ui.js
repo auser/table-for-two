@@ -1,13 +1,15 @@
 // Send only on an explicit tap from the preview. No account or sync service.
 function shareProfile(d){
  show('<div class="over">Share a copy</div><h2 id="dt">My preferences</h2>'+
-   '<p>Share only your own preferences or a profile you have permission to share. This plain JSON file contains dietary information. Anyone with a copy can read it.</p>'+
+   '<p>Share only with permission. The link and QR need a separate unlock code. You choose who receives each.</p>'+
    '<div class="checks"><label><input type="checkbox" id="useName"> Include nickname</label></div>'+
-   '<div class="box" id="preview"></div><p class="small muted">No notes, saved places or other diners. Send privately. The recipient can review the file in Diners → Import before saving.</p>'+
-   '<div class="btns"><button class="primary" id="sendFile">Share file</button><button class="outline" id="downloadFile">Download file</button></div>');
- let file;
+   '<p class="small muted">One diner only. No notes, saved places or other diners.</p><div class="box" id="preview"></div>'+
+   '<button class="primary" id="makeProfile">Create private link &amp; QR</button>'+
+   '<details><summary>Share an unencrypted file instead</summary><p class="small muted">Anyone with the JSON file can read it. Send privately and use Diners → Import.</p>'+
+   '<div class="btns"><button class="primary" id="sendFile">Share file</button><button class="outline" id="downloadFile">Download file</button></div></details>');
+ let file,snapshot;
  function preview(){
-   const copy=Sharing.profile(d,$('useName').checked);
+   const copy=snapshot=Sharing.profile(d,$('useName').checked);
    const lines=[['Name',copy.name],['Allergies',copy.allergies],['Avoid',copy.avoid],['Food list',Object.values(copy.foods).join(' · ')],
      ['Cooked only',copy.cooked?'Yes':'No'],['Equipment',({unsure:'Ask the kitchen',avoid:'Avoid cross-contact',shared:'Cleaned equipment is OK'})[copy.contact]],
      ['Excluded requests',copy.exclude.map(k=>plans[k]?.[0]||k).join(', ')]];
@@ -18,6 +20,20 @@ function shareProfile(d){
    $('feedback').textContent=file.size>50000?'Too large for import. Keep the profile under 50 KB.':'';
  }
  $('useName').onchange=preview;preview();
+ const create=$('makeProfile');
+ create.onclick=async()=>{
+   create.disabled=$('useName').disabled=true;
+   create.textContent='Encrypting on this device…';
+   try{
+     const result=await ProfileLink.seal(snapshot);
+     if(modal.open&&create.isConnected)showPrivateLink(result);
+   }catch(e){
+     if(!create.isConnected)return;
+     create.disabled=$('useName').disabled=false;
+     create.textContent='Create private link & QR';
+     $('feedback').textContent=e instanceof RangeError?'This profile is too large for a link. No fields were dropped.':'Private sharing needs a current browser on HTTPS. No link was created.';
+   }
+ };
  $('downloadFile').onclick=()=>{
    const a=document.createElement('a');
    a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
@@ -114,4 +130,90 @@ function initSharing(){
  };
  window.addEventListener('hashchange',receivePicks);
  receivePicks();
+}
+
+function showPrivateLink({token,code}){
+ const url=location.origin+location.pathname+'#profile='+token;
+ show('<div class="over">Encrypted on this device</div><h2 id="dt">Share preferences</h2>'+
+   '<h3>1. Send the link or show the QR</h3>'+
+   '<div class="btns"><button class="primary" id="sendLink">Share link</button><button class="outline" id="copyLink">Copy link</button><button class="outline" id="showQR">Show QR</button></div>'+
+   '<div id="qrArea" hidden><canvas id="qr" role="img" aria-label="Encrypted profile link"></canvas><p class="small muted">Scan with the other phone’s camera. The code to unlock it is separate.</p></div>'+
+   '<h3>2. Give the code separately</h3><p>Tell them in person or use a different private channel. Anyone with both can read this copy.</p>'+
+   '<div class="btns"><button class="outline" id="showCode">Reveal code</button><button class="outline" id="copyCode">Copy code</button></div>'+
+   '<output id="unlockCode" hidden></output>'+
+   '<p class="small muted">Keep this open until they have both. Closing discards the code here. Copies already shared cannot be revoked and won’t update.</p>'+
+   '<button class="text" id="finishShare">Done</button>');
+ const qr=$('qr'),area=$('qrArea'),secret=$('unlockCode'),status=$('feedback');
+ const toggle=$('showQR'),reveal=$('showCode');
+ function hideCode(){secret.hidden=true;secret.textContent='';reveal.textContent='Reveal code'}
+ function hideQR(){area.hidden=true;toggle.textContent='Show QR'}
+ const send=$('sendLink');
+ send.hidden=!navigator.share;
+ send.onclick=async()=>{
+   try{await navigator.share({title:'Table for Two',url})}
+   catch(e){if(e.name!=='AbortError')status.textContent='Use Copy link to send it privately.'}
+ };
+ async function put(value,success){
+   try{await navigator.clipboard.writeText(value);status.textContent=success}
+   catch{status.textContent='Clipboard unavailable. Choose Share link or reveal the code in person.'}
+ }
+ $('copyLink').onclick=()=>put(url,'Encrypted link copied. Send it before copying the code.');
+ $('copyCode').onclick=()=>put(code,'Code copied. Use a separate channel.');
+ reveal.onclick=()=>{
+   if(!secret.hidden)return hideCode();
+   hideQR();secret.textContent=code;secret.hidden=false;reveal.textContent='Hide code';
+ };
+ toggle.onclick=async()=>{
+   if(!area.hidden)return hideQR();
+   hideCode();toggle.disabled=true;status.textContent='';
+   try{
+     if(url.length>2300)throw RangeError();
+     const {qrcode}=await import('./qrcode.mjs');
+     if(!qr.isConnected||!modal.open)return;
+     const symbol=qrcode(0,'M');
+     symbol.addData(url,'Byte');symbol.make();
+     const n=symbol.getModuleCount(),scale=8;
+     qr.width=qr.height=(n+8)*scale;
+     const c=qr.getContext('2d');
+     c.fillStyle='white';c.fillRect(0,0,qr.width,qr.height);c.fillStyle='black';
+     for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(symbol.isDark(y,x))c.fillRect((x+4)*scale,(y+4)*scale,scale,scale);
+     hideCode();area.hidden=false;toggle.textContent='Hide QR';
+     toggle.scrollIntoView({block:'nearest'});
+   }catch{status.textContent='QR unavailable for this link. Send the encrypted link instead.'}
+   finally{toggle.disabled=false}
+ };
+ $('finishShare').onclick=()=>modal.close();
+}
+
+// Read and remove the encrypted fragment before fetching the catalog.
+// A failed unlock, closing the dialog, or previewing never writes a profile.
+function receiveProfile(){
+ if(!location.hash.startsWith('#profile='))return;
+ const token=location.hash.slice(9);
+ history.replaceState(null,'',location.pathname+location.search);
+ try{ProfileLink.unpack(token)}
+ catch{
+   show('<h2 id="dt">Incomplete profile link</h2><p>Ask the sender for the full link or scan again. Nothing was saved.</p>');return;
+ }
+ show('<div class="over">Private share</div><h2 id="dt">Unlock preferences</h2>'+
+   '<p>Get the separate code from the sender. You can review the profile before saving it to this browser.</p>'+
+   '<label class="entry">Unlock code<input type="password" id="keyInput" maxlength="36" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></label>'+
+   '<div class="checks"><label><input id="revealInput" type="checkbox"> Show code</label></div>'+
+   '<div class="btns"><button class="primary" id="unlock">Unlock &amp; review</button><button class="outline" id="cancelUnlock">Cancel</button></div>');
+ const input=$('keyInput'),button=$('unlock'),status=$('feedback');
+ $('cancelUnlock').onclick=()=>modal.close();
+ $('revealInput').onchange=e=>{input.type=e.target.checked?'text':'password'};
+ input.onkeydown=e=>{if(e.key==='Enter')button.click()};
+ button.onclick=async()=>{
+   button.disabled=true;status.textContent='Unlocking on this device…';
+   try{
+     const copy=await ProfileLink.open(token,input.value);
+     if(!button.isConnected||!modal.open)return;
+     input.value='';
+     editDiner(-1,Party.profile(copy,crypto.randomUUID()));
+   }catch{
+     status.textContent='Could not unlock. Check the code and link with the sender. Nothing was saved.';
+     button.disabled=false;
+   }
+ };
 }

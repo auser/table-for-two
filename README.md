@@ -24,7 +24,11 @@ The first 45 parsed dishes keep their existing ranking logic. A separate buffer 
 
 Choose **Share** for a selection of up to 12 saved or visible public places, or **Share place** inside one restaurant. Links encode public IDs and, for live listings, approximate restaurant coordinates in the fragment. A link is readable by anyone who receives it. There is no sender profile, recorded kitchen decision or user-supplied restaurant URL in the link. The recipient opens their own catalog and can request additional map lookups. Each phone applies its own active diners. Use Save to keep favorites and send back another selection. Manual entries stay local.
 
-**Diners → Share** previews a single profile. The nickname is optional. This sends or downloads an unencrypted JSON copy. Use a trusted private channel with the diner's consent. On the other device, use **Diners → Import**, review the settings, and save as a new diner. Nothing syncs automatically.
+**Diners → Share → Create private link & QR** previews one profile. Nicknames are optional. Share the link or let the recipient scan the QR with their camera. Give them the unlock code in person or via a separate trusted channel. Keep the share window open until the code is delivered. The recipient opens the link, unlocks the preview, checks all fields and chooses **Save diner**. No account or file is needed. The existing unencrypted file transfer remains available in a separate disclosure.
+
+The browser compresses the snapshot and uses Web Crypto AES-256-GCM with a random 96-bit IV. A randomly generated 16-character code supplies 80 bits of entropy. PBKDF2-SHA-256 uses 600,000 iterations and a new 128-bit salt per share. The link fragment carries the version, salt, IV and ciphertext with the authentication tag. The page removes the fragment from the address bar on receipt. The unlock code stays separate from the link and QR. QR generation uses a locally served copy of qrcode-generator. Run `npm run prepare-qr` after installing dependencies for local development.
+
+Anyone with both parts can read a snapshot. Links have no expiry or revocation, and existing copies do not sync. Messages, clipboard managers, scanners and browsers may retain what they handle. Verify the app address and sender before entering a code. Use a trusted device. The transfer encryption does not cover saved browser storage. Large profiles may require the link instead of a QR, or a private file transfer if they exceed link limits.
 
 ## Search a city
 
@@ -91,6 +95,7 @@ Use Python 3.11+, Node 20+, curl and Poppler's pdftotext. The regular site works
 
 ```sh
 npm ci --ignore-scripts
+npm run prepare-qr
 npm run prepare-ai
 python3 -m unittest discover -s tests
 node --test tests/*.test.cjs

@@ -313,6 +313,9 @@ async function load(){
  }
  initSharing();persist();render();
 }
+window.addEventListener("hashchange",receiveProfile);
+receiveProfile();
+modal.onclose=()=>{if(!modal.open)$('inside').replaceChildren()};
 initCity();
 render();
 load().catch(()=>{$('stats').textContent='Could not load menus. Please reload the page.'});

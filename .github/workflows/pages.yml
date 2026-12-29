@@ -26,6 +26,7 @@ jobs:
       - name: Stage pinned on-device model and browser runtime
         run: |
           npm ci --no-audit --no-fund --ignore-scripts
+          npm run prepare-qr
           npm run prepare-ai
       - name: Install text PDF reader
         run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
