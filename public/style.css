@@ -58,7 +58,7 @@ label.entry{display:block;font-size:.93rem;font-weight:600;margin-top:14px}.entr
 
 
 .askLocal{background:#e5ede5;border-color:#cadbce;color:#234e39}
-.askLocal span{font-size:1.16rem}
+.askLocal span[aria-hidden]{font-size:1.16rem}
 #askHere{margin-top:13px;width:100%}
 #assistant{padding:28px;overflow-wrap:anywhere}
 #assistantClose{float:right;position:sticky;top:0;border:1px solid var(--line);font-size:1.55rem}
@@ -103,3 +103,90 @@ label.entry{display:block;font-size:.93rem;font-weight:600;margin-top:14px}.entr
 .searchPrefs{column-gap:24px}
 .searchPrefs label .small{font-weight:400}
 #crossStatus:not(:empty){margin-top:8px}
+
+.shortLabel,#optionsToggle{display:none}
+#options .filters{padding-top:10px}
+#options input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#254736}
+#options label{cursor:pointer}
+#inside,.body,.summary strong,#liveStatus,.finder,.pair>*{overflow-wrap:anywhere;min-width:0}
+#close,#assistantClose{z-index:2}
+dialog{overscroll-behavior:contain}
+@media(max-width:1000px){
+ .heading{margin:22px 0 16px}
+ .round,.open,nav button,.personRow label,#shortcuts .chip,#aiControls button,summary{min-height:44px}
+ .round{width:44px}
+ .personRow label,summary{align-content:center}
+ .row,.meta{flex-wrap:wrap}
+ .entry input,.entry select,.entry textarea,.finder select,.finder input{font-size:1rem}
+ .btns>*{min-width:0;max-width:100%}
+}
+@media(min-width:661px) and (max-width:1000px){
+ #mainSearch #find{flex:1 1 218px}
+ #mainSearch #where{width:165px;flex:0 1 165px}
+ #discover{flex:auto}
+ #quickCities strong{display:none}
+ #quickCities button{min-height:44px}
+ #citySettings{padding-block:0}
+ #options label{min-height:40px}
+ #options .filters{padding-top:0}
+}
+@media(max-width:660px){
+ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ .wrap{width:calc(100% - 28px)}
+ .bar{padding-top:7px;gap:0}
+ .bar .outline{min-height:44px}
+ nav{height:auto}
+ .heading{margin:16px 0 12px;gap:12px}
+ h1{font-size:clamp(1.8rem,8.4vw,2.3rem);overflow-wrap:anywhere}
+ .actions{gap:6px}
+ .actions>button,.actions #assistantOpen{flex:1 0 auto;min-height:44px;gap:5px;font-size:.88rem;padding:7px}
+ .actions #assistantOpen span{font-size:inherit}
+ .actions #assistantOpen span:first-child{font-size:1.1rem}
+ .shortLabel{display:inline}
+ .longLabel{display:none}
+ .finder{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px 12px 6px;margin-bottom:8px}
+ .finder>*{grid-column:1/-1;min-width:0}
+ #mainSearch #where{flex:1.5}
+ #discover{font-size:1rem}
+ .finder #understood{margin:8px 0 0;font-size:.86rem}
+ #quickCities,#chips{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;padding:4px 0}
+ #quickCities{margin:4px 0;grid-row:3}
+ #quickCities strong{display:none}
+ #quickCities button,#chips .chip{flex:none;min-height:44px;scroll-snap-align:start}
+ #quickCities button:focus-visible,#chips .chip:focus-visible{outline-offset:-3px}
+ #optionsToggle,#citySettings summary{font-size:.88rem;min-height:44px;color:#254736;font-weight:600}
+ #optionsToggle{display:flex;align-self:start;position:relative;grid-column:1;grid-row:4;justify-content:flex-start;gap:5px}
+ #optionsToggle:before{content:'▸'}
+ #optionsToggle[aria-expanded=true]:before{content:'▾'}
+ #optionsToggle:has(+#options input:checked) #enabled:after{content:'On';background:#254736;color:white;border-radius:18px;padding:2px 6px;font-size:.76rem}
+ #optionsToggle[aria-expanded=false]+#options{display:none}
+ #options label{min-height:44px;column-gap:8px;row-gap:0}
+ #options label input{flex:none}
+ #options .filters,.searchPrefs{gap:0;flex-direction:column;align-items:stretch}
+ #options .filters{padding-top:0;border-top:1px solid var(--line)}
+ #options label .small{font-size:.78rem}
+ #citySettings{grid-row:4;padding:0;border:0}
+ #citySettings summary{width:50%;margin-left:auto;text-align:right}
+ #citySettings[open]{padding-bottom:12px}
+ .tools{padding-bottom:6px}
+ .summary{margin:10px 0 12px}
+ .summary strong{white-space:normal}
+ .art{height:116px}
+ .body{padding:14px 16px}
+ .card h2{font-size:1.5rem}
+ .body .row{padding-top:7px}
+ dialog{width:100%;max-width:100%;max-height:94dvh;margin:auto 0 0;border-radius:20px 20px 0 0}
+ #inside,#assistant{padding:20px max(16px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+ #inside h2,#assistant h2{font-size:1.75rem;margin-right:46px}
+ #close,#assistantClose{top:8px}
+ #assistantClose{margin:-6px -4px 0 0}
+ .btns>a,.btns>button{flex:auto;min-height:44px;white-space:normal}
+ .pair>*{min-width:0}
+}
+@media(max-width:360px){
+ .brand{font-size:1.28rem}
+ .brand svg{width:27px}
+ #prefs{padding:7px;gap:4px}
+ .actions>button,.actions #assistantOpen{padding-inline:5px}
+ #options label .small{flex-basis:100%;padding-left:26px}
+}

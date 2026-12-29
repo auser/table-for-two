@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://geocoding-api.open-meteo.com https://table-for-two-menus.vercel.app https://overpass-api.de https://overpass.kumi.systems https://r.jina.ai; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Table for Two · Group dining</title>
 <meta name="theme-color" content="#faf9f5"><meta name="referrer" content="no-referrer">
@@ -11,19 +11,23 @@
 <nav><button id="all" aria-pressed="true">Explore</button><button id="saved" aria-pressed="false">Saved <span id="num"></span></button></nav><button id="prefs" class="outline"></button>
 </div></header>
 <main class="wrap"><div class="heading"><div><h1 id="title">Where should we eat?</h1></div>
-<div class="actions"><button class="outline askLocal" id="assistantOpen"><span aria-hidden="true">✦</span> Menu assistant</button><button id="add" class="outline"></button><button class="primary" id="pick"></button></div></div>
+<div class="actions"><button class="outline askLocal" id="assistantOpen"><span aria-hidden="true">✦</span> <span class="longLabel">Menu assistant</span><span class="shortLabel">Ask AI</span></button><button id="add" class="outline"></button><button class="primary" id="pick"></button></div></div>
 <section class="finder" aria-label="Restaurant search">
 <form class="searches" id="mainSearch">
 <label class="field" id="find"></label><label class="field" id="where"></label>
-<button class="primary" id="discover">Find restaurants</button>
+<button class="primary" id="discover"><span class="longLabel">Find restaurants</span><span class="shortLabel">Search</span></button>
 </form>
 <div id="understood" class="small" aria-live="polite"></div>
+<div class="nearbyRow" id="quickCities" aria-label="Bay Area live searches"></div>
+<button type="button" id="optionsToggle" aria-controls="options" aria-expanded="false">AI &amp; filters <span id="enabled"></span></button>
+<div id="options">
 <div class="searchPrefs">
 <label><input type="checkbox" id="crossAI"> Cross-check menus <span class="small muted" id="crossHint">Local AI · 30 MB</span></label>
 <label><input type="checkbox" id="useAI"> Rank by preference <span class="small muted" id="aiHint">WebGPU · 300 MB</span></label>
 </div>
-<div class="nearbyRow" id="quickCities" aria-label="Bay Area live searches"></div>
-<details id="citySettings"><summary>Other cities &amp; search radius</summary>
+<div class="filters"><label><input type="checkbox" id="autoOnly"> Auto-discovered</label><label><input type="checkbox" id="matchesOnly"> A dish for each diner</label><label><input type="checkbox" id="hideDairy"> Hide dairy mentions</label></div>
+</div>
+<details id="citySettings"><summary>City &amp; radius</summary>
 <form id="cityForm">
 <label for="cityQuery">City only</label>
 <input id="cityQuery" placeholder="Enter a city" maxlength="85" required autocomplete="off">
@@ -41,7 +45,6 @@
 <div id="rankStatus" role="status" hidden></div>
 </section>
 <div class="tools"><div id="chips"></div></div>
-<div class="filters"><label><input type="checkbox" id="autoOnly"> Auto-discovered</label><label><input type="checkbox" id="matchesOnly"> A dish for each diner</label><label><input type="checkbox" id="hideDairy"> Hide dairy mentions</label></div>
 <div class="summary"><strong id="count" aria-live="polite"></strong><span id="reminder">Menu leads only · Confirm ingredients and shared equipment.</span></div>
 <div id="grid"></div><button id="showMore" class="outline" hidden>Show more places</button>
 <div class="small muted sources"><b id="feedTitle"></b><span id="stats"></span></div><footer><span>Discovery via <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a> · <a href="https://github.com/auser/table-for-two/actions">Refresh runs</a></span><span id="local">Saved items and notes stay in this browser.</span></footer>

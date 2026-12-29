@@ -79,11 +79,11 @@ const blocked=p=>['ingredients','equipment'].some(k=>currentLog(p)[k]==='no');
 const allowed=p=>!p.unread&&(p.group.leads>0||(!p.group.diners.length&&!p.uncertain&&!Party.codes(p).length))&&!p.retired&&!p.group.conflicts&&!p.group.unknown;
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
-$('add').innerHTML=icon('plus')+'New place';
-$('pick').innerHTML=icon('dice')+'Pick a place';
+$('add').innerHTML=icon('plus')+'<span class="longLabel">New place</span><span class="shortLabel">Add</span>';
+$('pick').innerHTML=icon('dice')+'<span class="longLabel">Pick a place</span><span class="shortLabel">Pick one</span>';
 $('close').innerHTML=icon('close');
 $('where').innerHTML=icon('pin')+'<select aria-label="Area" id="area"></select>'+icon('down',16);
-$('find').innerHTML=icon('search')+'<input type="search" maxlength="175" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Try “sushi in Mountain View without shellfish”" aria-label="Search dishes, cities and restrictions" id="search">';
+$('find').innerHTML=icon('search')+'<input type="search" maxlength="175" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Sushi in Mountain View" aria-label="Search dishes, cities and restrictions" id="search">';
 function render(){
  updateFeed();
  const city=$('area').value;
@@ -93,9 +93,8 @@ function render(){
  if(q.unsupported.length)notes.push('Not checked · '+q.unsupported.join(', '));
  if(q.group&&!activeDiners().length)notes.push('Select profiles in Diners to check everyone');
  if(q.avoid.length||q.cooked)notes.push('Applied to everyone for this search');
- $('understood').textContent=notes.length?notes.join('  /  '):'Type to filter. Include a city and press Enter to find new restaurants for your table.';
+ $('understood').textContent=notes.length?notes.join('  /  '):'Add a city to discover new places.';
  const cities=[...new Set(entries.map(p=>p.city))].filter(x=>x!=='San Francisco').sort();
- $('search').placeholder='Find sushi in Mountain View that works for everyone';
  $('area').innerHTML=opts([['','All areas'],['San Francisco','San Francisco'],['pen','Peninsula'],['south','South Bay'],...cities.map(c=>[c,c])],city);
  $('all').setAttribute('aria-pressed',!saved);$('saved').setAttribute('aria-pressed',saved);
  $('num').textContent=state.saved.length;
@@ -125,6 +124,8 @@ function render(){
  }).join('')||'<div class="empty"><h2>'+(task?'Checking restaurants…':saved?'No saved places here':'No matches yet')+'</h2><p>'+(task?'Menus will appear as they are read.':areaSearch?'Adjust the filters or try a wider radius. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>';
 }
 function reset(mode=false){leaveCity();for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}
+const optionsToggle=$('optionsToggle');
+optionsToggle.onclick=()=>optionsToggle.setAttribute('aria-expanded',optionsToggle.getAttribute('aria-expanded')!=='true');
 $('all').onclick=()=>reset();$('saved').onclick=()=>reset(true);
 $('showMore').onclick=()=>{visibleCount+=36;render()};
 $('area').onchange=render;$('search').oninput=()=>{clearDiscovery();render()};
