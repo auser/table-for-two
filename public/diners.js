@@ -15,7 +15,8 @@ function managePeople(){
    (mine&&theirs?'<button id="planHalfway" class="primary">Plan halfway</button>':'')+'</div>'+
    (theirs?'<button id="removeTheirPin" class="text">Forget their place</button>':'')+'</div>';
  const list=state.people.map((d,i)=>'<div class="personRow"><label><input type="checkbox" data-member="'+i+'" '+(d.active?'checked':'')+'> '+shortName(d)+'</label><button class="outline" data-profile="'+i+'" aria-label="Share preferences for '+shortName(d)+'">Share</button><button class="outline" data-edit="'+i+'" aria-label="Edit '+shortName(d)+'">Edit</button></div>').join('');
- show('<div class="over">Group dining</div><h2 id="dt">Who’s eating?</h2><p class="muted">Check the diners joining this meal. Each person can have a different dish.</p><div id="members">'+list+'</div><div class="btns"><button id="createPerson" class="primary">Add a diner</button><button id="done" class="outline">Done</button></div>'+points+'<label class="entry">Import a shared profile or food list<input id="import" type="file" accept=".json,application/json"></label><div id="result" role="status"></div><p class="muted small">Use nicknames and ask before recording someone’s restrictions. Data stays in this browser on this web origin. Anyone with access to this browser profile can read it.</p>');
+ show('<div class="over">Group dining</div><h2 id="dt">Who’s eating?</h2><p class="muted">Check the diners joining this meal. Each person can have a different dish.</p><div id="members">'+list+'</div><div class="btns"><button id="createPerson" class="primary">Add a diner</button><button id="done" class="outline">Done</button></div>'+Pairing.controls()+points+'<label class="entry">Import a shared profile or food list<input id="import" type="file" accept=".json,application/json"></label><div id="result" role="status"></div><p class="muted small">Use nicknames and ask before recording someone’s restrictions. Profiles are stored here. Sharing and encrypted sync are optional. Anyone with access to this browser profile can read it.</p>');
+ Pairing.bind();
  $('setMyPlace').onclick=()=>setMyPlace(managePeople);
  if(mine&&theirs)$('planHalfway').onclick=()=>editPlan(trip,'both');
  if(theirs)$('removeTheirPin').onclick=()=>{
@@ -38,7 +39,15 @@ function managePeople(){
   }catch{$('result').textContent='Choose a diner or food list JSON file under 50 KB.'}
  };
 }
-function editDiner(index=-1,initial,sharedPoint){
+function editDiner(index=-1,initial,sharedPoint,sync){
+ const canPair=sync&&Pairing.available(sync.id);
+ const reader=canPair&&Pairing.reader(sync);
+ const choices=state.people.filter(p=>p.id!==Pairing.load('send')?.diner);
+ const syncReview=!sync?'':canPair?'<div class="pinShare"><div class="checks"><label><input id="acceptSync" type="checkbox" autocomplete="off"> Keep in sync</label></div>'+
+   '<p class="small">Trust this sender before accepting. Their latest preferences will replace these fields now and on future changes. Check the saved profile after connecting. Your local nickname stays yours.'+
+   (sharedPoint?' The sender includes their rounded pin in encrypted updates. Check the box below to save it here.':'')+' Disconnect in Diners.</p>'+
+   '<label class="entry" id="syncTargetRow" hidden>Save updates to<select id="syncTarget">'+opts([["","A new diner"],...choices.map(p=>[p.id,"Replace preferences for "+p.name])],"")+'</select></label></div>':
+   '<p class="small muted">A connection already exists. You can still save a one-time copy.</p>';
  const previousPoint=sharedPoint&&pins()['Their place'];
  const pointReview=sharedPoint?'<div class="pinShare"><strong>Shared starting point</strong>'+
    '<p class="small">'+sharedPoint.lat.toFixed(3)+', '+sharedPoint.lng.toFixed(3)+' · Approximate, fixed location. Your own pin stays unchanged.</p>'+
@@ -54,7 +63,7 @@ function editDiner(index=-1,initial,sharedPoint){
  const selected=x=>avoid.some(t=>t.toLowerCase()===x.toLowerCase());
  const buttons=shortcuts.map(t=>'<button type="button" class="chip" aria-pressed="'+selected(t)+'">'+t+'</button>').join('');
  const list=Object.values(d.foods).join(' · ');
- show('<div class="over">Diner profile</div><h2 id="dt">'+(old?'Edit diner':initial?'Review shared diner':'Add a diner')+'</h2>'+(initial?'<p class="small muted">Check the sender and every restriction before saving. This creates a new diner in this browser. It won’t replace an existing profile.</p>':'')+'<form id="dinerForm">'+pointReview+
+ show('<div class="over">Diner profile</div><h2 id="dt">'+(old?'Edit diner':initial?'Review shared diner':'Add a diner')+'</h2>'+(initial?'<p class="small muted">Check the sender and every restriction before saving. A one-time copy creates a new diner.</p>':'')+'<form id="dinerForm">'+syncReview+pointReview+
  '<label class="entry">Name or nickname<input required maxlength="40" id="personName" placeholder="e.g. Sam" value="'+esc(d.name.trim())+'"></label>'+
  '<label class="entry">Food allergies<input id="allergies" placeholder="e.g. peanuts, milk" value="'+esc(d.allergies)+'"></label><div class="small muted">Separate terms with commas. Allergy requests always include cross-contact questions.</div>'+
  '<h3>Foods to avoid</h3><div id="shortcuts">'+buttons+'</div>'+
@@ -78,25 +87,68 @@ function editDiner(index=-1,initial,sharedPoint){
    $('acceptPin').checked=false;
    if(state.people.length)$('pinOnly').onclick=()=>{if(saveSharedPoint())managePeople()};
  }
+ const form=$('dinerForm'),submit=form.querySelector('button.primary');
+ const follow=canPair&&$('acceptSync');
+ function reviewMode(){
+   const live=!!follow?.checked;
+   if(follow){
+     $('syncTargetRow').hidden=!live||!choices.length;
+     const selected=live&&choices.find(p=>p.id===$('syncTarget').value);
+     $('personName').disabled=!!selected;
+     if(selected)$('personName').value=selected.name;
+     if(sharedPoint&&state.people.length)$('pinOnly').hidden=live;
+     submit.textContent=live?'Save & connect':'Save diner';
+   }
+   for(const field of form.querySelectorAll('#allergies,#shortcuts button,#otherAvoid,#contact,#cooked,#only,.inc'))field.disabled=live;
+ }
+ if(follow){
+   follow.checked=false;
+   follow.onchange=reviewMode;$('syncTarget').onchange=reviewMode;
+ }
  $('cancelDiner').onclick=managePeople;
- $('dinerForm').onsubmit=e=>{
+ form.onsubmit=async e=>{
   e.preventDefault();
-  const name=$('personName').value.trim();
-  if(!name||state.people.some((x,i)=>index!==i&&Party.normalize(x.name)===Party.normalize(name))){
+  const live=!!follow?.checked;
+  const target=live&&choices.find(p=>p.id===$('syncTarget').value);
+  const name=target?target.name:$('personName').value.trim();
+  if(!name||state.people.some((x,i)=>index!==i&&x.id!==target?.id&&Party.normalize(x.name)===Party.normalize(name))){
    $('editError').textContent='Choose a distinct nickname.';return;
   }
   const only=$('only').value.trim();
   const foods=only===list?d.foods:only?{Foods:Party.split(only).join(' · ')}:{};
   const avoid=[...document.querySelectorAll('#shortcuts [aria-pressed=true]')].map(x=>x.textContent).concat($('otherAvoid').value).join(', ');
-  const person=Party.profile({name,allergies:$('allergies').value,avoid,foods,
+  let person=Party.profile({name,allergies:$('allergies').value,avoid,foods,
     contact:$('contact').value,cooked:$('cooked').checked,active:old?old.active:true,
     exclude:[...document.querySelectorAll('.inc:not(:checked)')].map(el=>el.value)},d.id);
-  if(sharedPoint&&$('acceptPin').checked&&!saveSharedPoint())return;
+  if(live){
+    const status=$('editError');
+    const accept=!!sharedPoint&&$('acceptPin').checked;
+    status.textContent='Connecting securely…';
+    const fields=[...form.querySelectorAll('input,select,button,textarea')].filter(n=>!n.disabled);
+    for(const field of fields)field.disabled=true;
+    const visible=()=>modal.open&&form.isConnected;
+    try{
+      if(target){person.id=target.id;person.version=target.version+1;person.active=target.active}
+      await Pairing.subscribe(sync,reader,person,accept,previousPoint,visible);
+    }catch(err){
+      for(const field of fields)field.disabled=false;
+      status.textContent=[403,404,410].includes(err.status)?'This pairing was already claimed, stopped or expired. Ask for a new invitation.':'Could not connect. Check your network and storage, then retry.';
+      return;
+    }
+  }else if(sharedPoint&&$('acceptPin').checked&&!saveSharedPoint())return;
   if(old){person.version=old.version+1;state.people[index]=person}
-  else state.people.push(person);
+  else if(!live)state.people.push(person);
   persist();render();managePeople();
+  if(old&&Pairing.load('send')?.diner===person.id)Pairing.kick('send');
  };
  if(!old)return;
+ if(Pairing.follows(d.id)){
+   for(const field of form.querySelectorAll('input,select,button,textarea'))field.disabled=true;
+   $('cancelDiner').disabled=false;$('cancelDiner').textContent='Done';
+   submit.hidden=$('deleteDiner').hidden=true;
+   $('editError').textContent='Kept in sync by the sender. Disconnect in Diners to edit or delete locally.';
+   form.onsubmit=e=>e.preventDefault();
+ }
  $('exportDiner').onclick=()=>{
   const {id,version,active,...portable}=d;
   const a=document.createElement('a');
@@ -105,6 +157,7 @@ function editDiner(index=-1,initial,sharedPoint){
  };
  $('deleteDiner').onclick=()=>{
   if($('deleteDiner').textContent!=='Confirm deletion'){$('deleteDiner').textContent='Confirm deletion';return}
+  if(Pairing.load('send')?.diner===d.id)Pairing.stop('send');
   state.people.splice(index,1);persist();render();managePeople();
  };
 }

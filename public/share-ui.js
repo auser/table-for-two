@@ -1,5 +1,6 @@
-// Send only on an explicit tap from the preview. No account or sync service.
+// Send only on an explicit tap from the preview. Sync requires explicit consent on both devices.
 function shareProfile(d,includeName=false){
+ const syncAllowed=Pairing.canSend(d.id);
  const mine=pins()['My place'];
  const start=mine&&ProfileLink.startPoint(mine);
  show('<div class="over">Share a copy</div><h2 id="dt">My preferences</h2>'+
@@ -9,11 +10,16 @@ function shareProfile(d,includeName=false){
    (start?'<div class="checks"><label><input id="includePin" type="checkbox" autocomplete="off"> Include my starting point</label></div>':'<strong>Meet halfway</strong>')+
    '<p class="small">'+(start?'My place · '+start.lat.toFixed(3)+', '+start.lng.toFixed(3)+'. Anyone with the link and code can see and save this approximate location. It could reveal your home.':'Set My place to optionally share a starting point.')+' Choose a public landmark for privacy.</p>'+
    '<button class="text" id="shareSetPlace">'+(start?'Change my place':'Set my place')+'</button></div>'+
+   (syncAllowed?'<div class="pinShare"><div class="checks"><label><input id="keepSync" type="checkbox" autocomplete="off"> Keep in sync</label></div>'+
+    '<p id="syncScope" class="small"></p><p class="small">One phone can accept within 24 hours. Updates are encrypted on this device. The other phone checks every minute while open. Stop any time in Diners. Copies already saved may remain. Reconnect after 60 days of sender inactivity.</p></div>':
+    '<p class="small muted">One-time copy. Manage existing connections in Diners.</p>')+
    '<p class="small muted">One diner only. No kitchen notes, favorites or other diners.</p><div class="box" id="preview"></div>'+
    '<button class="primary" id="makeProfile">Create private link &amp; QR</button>'+
    '<details><summary>Share an unencrypted file instead</summary><p class="small muted">The file excludes your starting point. Anyone with the JSON file can read your preferences. Send privately and use Diners → Import.</p>'+
    '<div class="btns"><button class="primary" id="sendFile">Share file</button><button class="outline" id="downloadFile">Download file</button></div></details>');
  let file,snapshot;
+ const follow=syncAllowed&&$('keepSync');
+ if(follow)follow.checked=false;
  const include=$('includePin'),setPlace=$('shareSetPlace');
  $('useName').checked=includeName;
  if(include)include.checked=false;
@@ -22,6 +28,10 @@ function shareProfile(d,includeName=false){
    setMyPlace(()=>shareProfile(d,useName));
  };
  function preview(){
+   if(follow){
+     $('syncScope').textContent=include?.checked?'When enabled, send food changes and every new saved My place pin, rounded to three decimals. No live GPS.':'When enabled, send changes to this diner’s food preferences only. Location stays off.';
+     $('makeProfile').textContent=follow.checked?'Create pairing link & QR':'Create private link & QR';
+   }
    const copy=snapshot=Sharing.profile(d,$('useName').checked);
    const lines=[['Name',copy.name],['Allergies',copy.allergies],['Avoid',copy.avoid],['Food list',Object.values(copy.foods).join(' · ')],
      ['Cooked only',copy.cooked?'Yes':'No'],['Equipment',({unsure:'Ask the kitchen',avoid:'Avoid cross-contact',shared:'Cleaned equipment is OK'})[copy.contact]],
@@ -33,11 +43,14 @@ function shareProfile(d,includeName=false){
    $('downloadFile').disabled=$('sendFile').disabled=file.size>50000;
    $('feedback').textContent=file.size>50000?'Too large for import. Keep the profile under 50 KB.':'';
  }
+ if(follow)follow.onchange=preview;
  if(include)include.onchange=preview;
  $('useName').onchange=preview;preview();
  const create=$('makeProfile');
  create.onclick=async()=>{
    const point=include?.checked?start:undefined;
+   const pairing=!!follow?.checked;
+   if(follow)follow.disabled=true;
    create.disabled=setPlace.disabled=$('useName').disabled=true;
    if(include)include.disabled=true;
    create.textContent='Encrypting on this device…';
@@ -50,14 +63,16 @@ function shareProfile(d,includeName=false){
          return;
        }
      }
-     const result=await ProfileLink.seal(snapshot,point);
-     if(modal.open&&create.isConnected)showPrivateLink(result,!!point);
+     const visible=()=>modal.open&&create.isConnected;
+     const result=pairing?await Pairing.offer(d,snapshot,point,visible):await ProfileLink.seal(snapshot,point);
+     if(visible())showPrivateLink(result,!!point,pairing);
    }catch(e){
      if(!create.isConnected)return;
      create.disabled=setPlace.disabled=$('useName').disabled=false;
      if(include)include.disabled=false;
-     create.textContent='Create private link & QR';
-     $('feedback').textContent=e instanceof RangeError?'This profile is too large for a link. No fields were dropped.':'Private sharing needs a current browser on HTTPS. No link was created.';
+     if(follow)follow.disabled=false;
+     preview();
+     $('feedback').textContent=e instanceof RangeError?'This profile is too large for a link. No fields were dropped.':pairing?'Could not create the pairing. Check your connection and browser storage, or uncheck Keep in sync to share a one-time copy.':'Private sharing needs a current browser on HTTPS. No link was created.';
    }
  };
  $('downloadFile').onclick=()=>{
@@ -158,17 +173,18 @@ function initSharing(){
  receivePicks();
 }
 
-function showPrivateLink({token,code},withPoint){
+function showPrivateLink({token,code},withPoint,pairing){
  const url=location.origin+location.pathname+'#profile='+token;
  show('<div class="over">Encrypted on this device</div><h2 id="dt">Share preferences</h2>'+
    '<p id="sharedScope" class="small">'+(withPoint?'Includes preferences and one approximate starting point.':'Preferences only. No location included.')+'</p>'+
+   (pairing?'<p class="pinShare">Pair one phone within 24 hours. Anyone with the link and code can accept first. Only give them to the intended recipient. Manage sharing in Diners.</p>':'')+
    '<h3>1. Send the link or show the QR</h3>'+
    '<div class="btns"><button class="primary" id="sendLink">Share link</button><button class="outline" id="copyLink">Copy link</button><button class="outline" id="showQR">Show QR</button></div>'+
    '<div id="qrArea" hidden><canvas id="qr" role="img" aria-label="Encrypted profile link"></canvas><p class="small muted">Scan with the other phone’s camera. The code to unlock it is separate.</p></div>'+
    '<h3>2. Give the code separately</h3><p>Tell them in person or use a different private channel. Anyone with both can read this copy.</p>'+
    '<div class="btns"><button class="outline" id="showCode">Reveal code</button><button class="outline" id="copyCode">Copy code</button></div>'+
    '<output id="unlockCode" hidden></output>'+
-   '<p class="small muted">Keep this open until they have both. Closing discards the code here. Copies already shared cannot be revoked and won’t update.</p>'+
+   '<p class="small muted">Keep this open until they have both. Closing discards the code here. The original snapshot stays readable with the code. Only an accepted pairing gets future changes.</p>'+
    '<button class="text" id="finishShare">Done</button>');
  const qr=$('qr'),area=$('qrArea'),secret=$('unlockCode'),status=$('feedback');
  const toggle=$('showQR'),reveal=$('showCode');
@@ -237,8 +253,8 @@ function receiveProfile(){
      const copy=await ProfileLink.open(token,input.value);
      if(!button.isConnected||!modal.open)return;
      input.value='';
-     const {start,...profile}=copy;
-     editDiner(-1,Party.profile(profile,crypto.randomUUID()),start);
+     const {start,sync,...profile}=copy;
+     editDiner(-1,Party.profile(profile,crypto.randomUUID()),start,sync);
    }catch{
      status.textContent='Could not unlock. Check the code and link with the sender. Nothing was saved.';
      button.disabled=false;

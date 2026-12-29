@@ -313,7 +313,7 @@ async function load(){
   const log=state.log[p.id];
   if(isSaved(p.id)||log)remember(p);
  }
- initSharing();persist();render();
+ initSharing();persist();render();Pairing.init();
 }
 window.addEventListener("hashchange",receiveProfile);
 receiveProfile();

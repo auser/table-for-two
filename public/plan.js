@@ -12,20 +12,22 @@ function pins(){
 }
 // Keep location storage independent of diner records and exports. Don't
 // replace a pin that changed in another tab after the preview was shown.
-function writePin(slot,p,expected){
+function writePin(slot,p,expected,remote=false){
  if(!slots.includes(slot)||!Outings.inBay(p))throw Error();
  const data=pins(),previous=data[slot];
  if(previous?.lat!==expected?.lat||previous?.lng!==expected?.lng)throw Error();
  data[slot]={lat:p.lat,lng:p.lng};
  localStorage.setItem(pinKey,JSON.stringify(data));
+ if(!remote)Pairing.pinChanged(slot);
  if(trip.point?.name===slot||trip.point?.name==='Halfway'&&slot!=='Date spot')clearPlan();
  return data[slot];
 }
-function forgetPin(slot,expected){
+function forgetPin(slot,expected,remote=false){
  const data=pins();
  if(!expected||data[slot]?.lat!==expected.lat||data[slot]?.lng!==expected.lng)throw Error();
  delete data[slot];
  localStorage.setItem(pinKey,JSON.stringify(data));
+ if(!remote)Pairing.pinChanged(slot);
  if(trip.point?.name===slot||trip.point?.name==='Halfway'&&slot!=='Date spot')clearPlan();
 }
 function placeFields(){
@@ -95,12 +97,16 @@ function connectPlaceLookup(form,choose){
  }
  return {locate,reset,ready};
 }
+function pinNotice(){
+ return typeof Pairing!=='undefined'&&Pairing.load('send')?.pin?
+   '<p class="warn">Saving My place shares the new rounded pin with your connected diner. You can stop location sharing in Diners.</p>':'';
+}
 function setMyPlace(back){
  const current=pins()['My place'];
  show('<div class="over">Starting point</div><h2 id="dt">Set my place</h2>'+
    '<p>Choose where you’ll leave from. A nearby landmark keeps your home address private.</p>'+
    '<form id="myPlaceForm"><button id="locateMe" class="outline" type="button">'+icon('pin')+' Use my location</button>'+
-   placeFields()+'<p class="small muted">This saves a fixed pin in this browser. You decide separately whether to share it.</p>'+
+   placeFields()+(pinNotice()||'<p class="small muted">This saves a fixed pin in this browser. You decide separately whether to share it.</p>')+
    '<div class="btns"><button class="primary" id="saveMyPlace" disabled>'+(current?'Replace My place':'Save as My place')+'</button>'+
    '<button type="button" class="outline" id="cancelPlace">Cancel</button></div></form>');
  const form=$('myPlaceForm'),feedback=$('pinFeedback'),save=$('saveMyPlace');
@@ -274,7 +280,7 @@ function editPlan(initial=trip,requested=''){
   '<label class="entry">Compare by<select id="travelMode">'+opts([['miles','Distance'],['one','Drive time'],['both','Similar drives from both homes']],startMode)+'</select></label>'+
   '<h3>Start from</h3><div class="pinActions" id="pinActions"></div>'+
   '<p class="small muted">Save your starting point below or in Diners. A friend can include theirs in a private preferences link.</p>'+
-  placeFields()+
+  placeFields()+pinNotice()+
   '<label class="entry" id="storePin">Remember on this device<select id="pinSlot">'+opts([['','Just this search'],...slots.map(n=>[n,n+(data[n]?' (replace)':'')])],'')+'</select></label>'+
   '<button class="outline" type="button" id="savePin" hidden>Save pin</button>'+
   '<p class="small" id="pinSummary"></p>'+

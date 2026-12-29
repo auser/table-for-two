@@ -266,3 +266,8 @@ dialog{overscroll-behavior:contain}
 #myPlaceForm #pinFeedback{margin:12px 0}
 #myPlaceForm input{min-width:0}
 #sharedScope{font-weight:600;color:#244e3b}
+#syncStatus{padding:9px 12px;background:#e7eee7;border-radius:10px;color:#254736;margin:12px 0}
+.syncActions{display:flex;flex-wrap:wrap;gap:6px 16px}
+.syncActions .text{min-height:40px;margin-block:2px}
+#dinerForm :disabled{opacity:.85}
+#syncTarget{max-width:100%}

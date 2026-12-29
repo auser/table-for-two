@@ -56,9 +56,15 @@ const ProfileLink=(()=>{
      Object.keys(p).some(k=>!['name','avoid','allergies','cooked','contact','foods','exclude'].includes(k)))throw Error();
    return p;
  }
- async function seal(copy,point){
+ function invitation(value){
+   if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==3||
+     !['id','claim','key'].every(k=>typeof value[k]==='string'&&/^[0-9a-f]{64}$/.test(value[k])))throw Error();
+   return value;
+ }
+ async function seal(copy,point,sync){
    const profile=validate(copy);
-   const bytes=encode(JSON.stringify(point===undefined?profile:{...profile,start:startPoint(point)}));
+   const bytes=encode(JSON.stringify({...profile,...(point===undefined?{}:{start:startPoint(point)}),
+     ...(sync===undefined?{}:{sync:invitation(sync)})}));
    if(bytes.length>maxBytes)throw RangeError();
    const data=await transform(bytes,new CompressionStream('deflate'));
    const code=Array.from(random(16),v=>alphabet[v&31]).join('').match(/.{4}/g).join('-');
@@ -73,8 +79,9 @@ const ProfileLink=(()=>{
    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(16,28),additionalData:encode(aad)},
      await key(code,bytes.subarray(0,16)),bytes.subarray(28));
    const json=await transform(data,new DecompressionStream('deflate'));
-   return validate(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(json)),true);
+   const {sync,...profile}=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(json));
+   return {...validate(profile,true),...(sync===undefined?{}:{sync:invitation(sync)})};
  }
- return {seal,open,unpack,startPoint};
+ return {seal,open,unpack,startPoint,validate};
 })();
 if(typeof module!=='undefined')module.exports=ProfileLink;
