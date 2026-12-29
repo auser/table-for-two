@@ -1,6 +1,7 @@
 // A self-contained encrypted snapshot. Only the payload goes in the URL.
 // The separate code is generated on the sender's device, never user-chosen.
 const ProfileLink=(()=>{
+ const area=typeof module!=='undefined'?require('./outings'):Outings;
  const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
  const random=n=>crypto.getRandomValues(new Uint8Array(n));
  const maxBytes=50000,maxToken=7600;
@@ -34,7 +35,19 @@ const ProfileLink=(()=>{
      out.set(value,used);used+=value.length;
    }
  }
- function validate(p){
+ // Only the two rounded numbers travel. The address, slot name and any
+ // location metadata are never copied into the profile.
+ function startPoint(point){
+   if(!area.inBay(point))throw Error();
+   return {lat:Number(point.lat.toFixed(3)),lng:Number(point.lng.toFixed(3))};
+ }
+ function validate(p,receiving=false){
+   if(receiving&&p&&Object.hasOwn(p,'start')){
+     const rounded=startPoint(p.start);
+     if(Object.keys(p.start).length!==2||p.start.lat!==rounded.lat||p.start.lng!==rounded.lng)throw Error();
+     const {start,...profile}=p;
+     return {...validate(profile),start:rounded};
+   }
    if(!p||typeof p!=='object'||Array.isArray(p)||typeof p.name!=='string'||!p.name.trim()||p.name.length>40||
      typeof p.avoid!=='string'||typeof p.allergies!=='string'||typeof p.cooked!=='boolean'||
      !['avoid','shared','unsure'].includes(p.contact)||!p.foods||typeof p.foods!=='object'||Array.isArray(p.foods)||
@@ -43,8 +56,9 @@ const ProfileLink=(()=>{
      Object.keys(p).some(k=>!['name','avoid','allergies','cooked','contact','foods','exclude'].includes(k)))throw Error();
    return p;
  }
- async function seal(copy){
-   const bytes=encode(JSON.stringify(validate(copy)));
+ async function seal(copy,point){
+   const profile=validate(copy);
+   const bytes=encode(JSON.stringify(point===undefined?profile:{...profile,start:startPoint(point)}));
    if(bytes.length>maxBytes)throw RangeError();
    const data=await transform(bytes,new CompressionStream('deflate'));
    const code=Array.from(random(16),v=>alphabet[v&31]).join('').match(/.{4}/g).join('-');
@@ -59,8 +73,8 @@ const ProfileLink=(()=>{
    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(16,28),additionalData:encode(aad)},
      await key(code,bytes.subarray(0,16)),bytes.subarray(28));
    const json=await transform(data,new DecompressionStream('deflate'));
-   return validate(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(json)));
+   return validate(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(json)),true);
  }
- return {seal,open,unpack};
+ return {seal,open,unpack,startPoint};
 })();
 if(typeof module!=='undefined')module.exports=ProfileLink;

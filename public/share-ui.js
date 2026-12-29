@@ -1,35 +1,61 @@
 // Send only on an explicit tap from the preview. No account or sync service.
-function shareProfile(d){
+function shareProfile(d,includeName=false){
+ const mine=pins()['My place'];
+ const start=mine&&ProfileLink.startPoint(mine);
  show('<div class="over">Share a copy</div><h2 id="dt">My preferences</h2>'+
    '<p>Share only with permission. The link and QR need a separate unlock code. You choose who receives each.</p>'+
    '<div class="checks"><label><input type="checkbox" id="useName"> Include nickname</label></div>'+
-   '<p class="small muted">One diner only. No notes, saved places or other diners.</p><div class="box" id="preview"></div>'+
+   '<div class="pinShare">'+
+   (start?'<div class="checks"><label><input id="includePin" type="checkbox" autocomplete="off"> Include my starting point</label></div>':'<strong>Meet halfway</strong>')+
+   '<p class="small">'+(start?'My place · '+start.lat.toFixed(3)+', '+start.lng.toFixed(3)+'. Anyone with the link and code can see and save this approximate location. It could reveal your home.':'Set My place to optionally share a starting point.')+' Choose a public landmark for privacy.</p>'+
+   '<button class="text" id="shareSetPlace">'+(start?'Change my place':'Set my place')+'</button></div>'+
+   '<p class="small muted">One diner only. No kitchen notes, favorites or other diners.</p><div class="box" id="preview"></div>'+
    '<button class="primary" id="makeProfile">Create private link &amp; QR</button>'+
-   '<details><summary>Share an unencrypted file instead</summary><p class="small muted">Anyone with the JSON file can read it. Send privately and use Diners → Import.</p>'+
+   '<details><summary>Share an unencrypted file instead</summary><p class="small muted">The file excludes your starting point. Anyone with the JSON file can read your preferences. Send privately and use Diners → Import.</p>'+
    '<div class="btns"><button class="primary" id="sendFile">Share file</button><button class="outline" id="downloadFile">Download file</button></div></details>');
  let file,snapshot;
+ const include=$('includePin'),setPlace=$('shareSetPlace');
+ $('useName').checked=includeName;
+ if(include)include.checked=false;
+ setPlace.onclick=()=>{
+   const useName=$('useName').checked;
+   setMyPlace(()=>shareProfile(d,useName));
+ };
  function preview(){
    const copy=snapshot=Sharing.profile(d,$('useName').checked);
    const lines=[['Name',copy.name],['Allergies',copy.allergies],['Avoid',copy.avoid],['Food list',Object.values(copy.foods).join(' · ')],
      ['Cooked only',copy.cooked?'Yes':'No'],['Equipment',({unsure:'Ask the kitchen',avoid:'Avoid cross-contact',shared:'Cleaned equipment is OK'})[copy.contact]],
      ['Excluded requests',copy.exclude.map(k=>plans[k]?.[0]||k).join(', ')]];
+   if(include?.checked)lines.unshift(['Starting point for link and QR',start.lat.toFixed(3)+', '+start.lng.toFixed(3)]);
    $('preview').innerHTML=lines.map(([k,v])=>'<p><b>'+k+'</b><br>'+esc(v||'None listed')+'</p>').join('');
    file=new File([JSON.stringify(copy,null,2)],'diner-profile.json',{type:'application/json'});
    $('sendFile').hidden=!navigator.canShare?.({files:[file]});
    $('downloadFile').disabled=$('sendFile').disabled=file.size>50000;
    $('feedback').textContent=file.size>50000?'Too large for import. Keep the profile under 50 KB.':'';
  }
+ if(include)include.onchange=preview;
  $('useName').onchange=preview;preview();
  const create=$('makeProfile');
  create.onclick=async()=>{
-   create.disabled=$('useName').disabled=true;
+   const point=include?.checked?start:undefined;
+   create.disabled=setPlace.disabled=$('useName').disabled=true;
+   if(include)include.disabled=true;
    create.textContent='Encrypting on this device…';
    try{
-     const result=await ProfileLink.seal(snapshot);
-     if(modal.open&&create.isConnected)showPrivateLink(result);
+     if(point){
+       const current=pins()['My place'];
+       if(!current||mine.lat!==current.lat||mine.lng!==current.lng){
+         shareProfile(d,$('useName').checked);
+         $('feedback').textContent='Your starting point changed. Review it before sharing.';
+         return;
+       }
+     }
+     const result=await ProfileLink.seal(snapshot,point);
+     if(modal.open&&create.isConnected)showPrivateLink(result,!!point);
    }catch(e){
      if(!create.isConnected)return;
-     create.disabled=$('useName').disabled=false;
+     create.disabled=setPlace.disabled=$('useName').disabled=false;
+     if(include)include.disabled=false;
      create.textContent='Create private link & QR';
      $('feedback').textContent=e instanceof RangeError?'This profile is too large for a link. No fields were dropped.':'Private sharing needs a current browser on HTTPS. No link was created.';
    }
@@ -132,9 +158,10 @@ function initSharing(){
  receivePicks();
 }
 
-function showPrivateLink({token,code}){
+function showPrivateLink({token,code},withPoint){
  const url=location.origin+location.pathname+'#profile='+token;
  show('<div class="over">Encrypted on this device</div><h2 id="dt">Share preferences</h2>'+
+   '<p id="sharedScope" class="small">'+(withPoint?'Includes preferences and one approximate starting point.':'Preferences only. No location included.')+'</p>'+
    '<h3>1. Send the link or show the QR</h3>'+
    '<div class="btns"><button class="primary" id="sendLink">Share link</button><button class="outline" id="copyLink">Copy link</button><button class="outline" id="showQR">Show QR</button></div>'+
    '<div id="qrArea" hidden><canvas id="qr" role="img" aria-label="Encrypted profile link"></canvas><p class="small muted">Scan with the other phone’s camera. The code to unlock it is separate.</p></div>'+
@@ -210,7 +237,8 @@ function receiveProfile(){
      const copy=await ProfileLink.open(token,input.value);
      if(!button.isConnected||!modal.open)return;
      input.value='';
-     editDiner(-1,Party.profile(copy,crypto.randomUUID()));
+     const {start,...profile}=copy;
+     editDiner(-1,Party.profile(profile,crypto.randomUUID()),start);
    }catch{
      status.textContent='Could not unlock. Check the code and link with the sender. Nothing was saved.';
      button.disabled=false;

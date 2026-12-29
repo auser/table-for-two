@@ -36,3 +36,22 @@ test('only the supported fields are portable and oversized data is never truncat
   await assert.rejects(ProfileLink.seal({...portable,...bad}));
  await assert.rejects(ProfileLink.seal({...portable,foods:{Foods:'米'.repeat(20000)}}),RangeError);
 });
+test('a starting point is an explicit encrypted attachment, never a diner field',async()=>{
+ const point={lat:37.386051,lng:-122.083853,name:'My place',address:'never include'};
+ const withPin=await ProfileLink.seal(portable,point);
+ const copy=await ProfileLink.open(withPin.token,withPin.code);
+ assert.deepEqual(copy,{...portable,start:{lat:37.386,lng:-122.084}});
+ assert(!withPin.token.includes('37.386')&&!withPin.token.includes('122.084'));
+ const imported=Party.profile(copy,'guest');
+ assert(!Object.hasOwn(imported,'start'));
+ const again=Sharing.profile(imported,false);
+ assert.deepEqual(again,portable);
+ const profileOnly=await ProfileLink.seal(again);
+ assert.deepEqual(await ProfileLink.open(profileOnly.token,profileOnly.code),portable);
+});
+test('profile sharing rejects implicit, invalid or out-of-area points',async()=>{
+ await assert.rejects(ProfileLink.seal({...portable,start:{lat:37.386,lng:-122.084}}));
+ for(const bad of [null,{},[37.4,-122],{lat:37.4,lng:0},{lat:NaN,lng:-122},{lat:'37.9',lng:-122},{lat:37.4,lng:Infinity}]){
+   await assert.rejects(ProfileLink.seal(portable,bad));
+ }
+});

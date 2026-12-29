@@ -8,8 +8,22 @@ function profileBar(){
  if(!activeDiners().length)$('matchesOnly').checked=false;
 }
 function managePeople(){
+ const data=pins(),mine=data['My place'],theirs=data['Their place'];
+ const points='<div class="pinShare"><strong>Meet halfway</strong>'+
+   '<p class="small">'+(mine?'My place saved':'Set your own starting point')+(theirs?' · Their place saved':' · A friend can send theirs with their preferences.')+'</p>'+
+   '<div class="btns"><button class="outline" id="setMyPlace">'+(mine?'Change my place':'Set my place')+'</button>'+
+   (mine&&theirs?'<button id="planHalfway" class="primary">Plan halfway</button>':'')+'</div>'+
+   (theirs?'<button id="removeTheirPin" class="text">Forget their place</button>':'')+'</div>';
  const list=state.people.map((d,i)=>'<div class="personRow"><label><input type="checkbox" data-member="'+i+'" '+(d.active?'checked':'')+'> '+shortName(d)+'</label><button class="outline" data-profile="'+i+'" aria-label="Share preferences for '+shortName(d)+'">Share</button><button class="outline" data-edit="'+i+'" aria-label="Edit '+shortName(d)+'">Edit</button></div>').join('');
- show('<div class="over">Group dining</div><h2 id="dt">Who’s eating?</h2><p class="muted">Check the diners joining this meal. Each person can have a different dish.</p><div id="members">'+list+'</div><div class="btns"><button id="createPerson" class="primary">Add a diner</button><button id="done" class="outline">Done</button></div><label class="entry">Import a shared profile or food list<input id="import" type="file" accept=".json,application/json"></label><div id="result" role="status"></div><p class="muted small">Use nicknames and ask before recording someone’s restrictions. Data stays in this browser on this web origin. Anyone with access to this browser profile can read it.</p>');
+ show('<div class="over">Group dining</div><h2 id="dt">Who’s eating?</h2><p class="muted">Check the diners joining this meal. Each person can have a different dish.</p><div id="members">'+list+'</div><div class="btns"><button id="createPerson" class="primary">Add a diner</button><button id="done" class="outline">Done</button></div>'+points+'<label class="entry">Import a shared profile or food list<input id="import" type="file" accept=".json,application/json"></label><div id="result" role="status"></div><p class="muted small">Use nicknames and ask before recording someone’s restrictions. Data stays in this browser on this web origin. Anyone with access to this browser profile can read it.</p>');
+ $('setMyPlace').onclick=()=>setMyPlace(managePeople);
+ if(mine&&theirs)$('planHalfway').onclick=()=>editPlan(trip,'both');
+ if(theirs)$('removeTheirPin').onclick=()=>{
+   try{
+     forgetPin('Their place',theirs);
+     managePeople();
+   }catch{$('feedback').textContent='Could not remove this pin. Reopen Diners and check browser storage.'}
+ };
  $('done').onclick=()=>modal.close();
  $('members').onchange=e=>{state.people[+e.target.dataset.member].active=e.target.checked;persist();render()};
  $('members').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-profile'))shareProfile(state.people[+b.dataset.profile]);else editDiner(+b.dataset.edit)};
@@ -24,7 +38,15 @@ function managePeople(){
   }catch{$('result').textContent='Choose a diner or food list JSON file under 50 KB.'}
  };
 }
-function editDiner(index=-1,initial){
+function editDiner(index=-1,initial,sharedPoint){
+ const previousPoint=sharedPoint&&pins()['Their place'];
+ const pointReview=sharedPoint?'<div class="pinShare"><strong>Shared starting point</strong>'+
+   '<p class="small">'+sharedPoint.lat.toFixed(3)+', '+sharedPoint.lng.toFixed(3)+' · Approximate, fixed location. Your own pin stays unchanged.</p>'+
+   '<div class="checks"><label><input type="checkbox" autocomplete="off" id="acceptPin">'+
+   (previousPoint?'Replace the saved “Their place”':'Save as “Their place”')+' when I save this diner</label></div>'+
+   '<p class="small muted">Leave unchecked to save preferences only. You can forget this pin in Diners.</p>'+
+   (state.people.length?'<button class="text" type="button" id="pinOnly">'+(previousPoint?'Replace Their place only':'Save their pin only')+'</button>':'')+
+   '<div role="status" id="pinError"></div></div>':'';
  const old=state.people[index];
  const d=old||initial||Party.profile({name:' '},crypto.randomUUID());
  const avoid=Party.split(d.avoid);
@@ -32,7 +54,7 @@ function editDiner(index=-1,initial){
  const selected=x=>avoid.some(t=>t.toLowerCase()===x.toLowerCase());
  const buttons=shortcuts.map(t=>'<button type="button" class="chip" aria-pressed="'+selected(t)+'">'+t+'</button>').join('');
  const list=Object.values(d.foods).join(' · ');
- show('<div class="over">Diner profile</div><h2 id="dt">'+(old?'Edit diner':initial?'Review shared diner':'Add a diner')+'</h2>'+(initial?'<p class="small muted">Check the sender and every restriction before saving. This creates a new diner in this browser. It won’t replace an existing profile.</p>':'')+'<form id="dinerForm">'+
+ show('<div class="over">Diner profile</div><h2 id="dt">'+(old?'Edit diner':initial?'Review shared diner':'Add a diner')+'</h2>'+(initial?'<p class="small muted">Check the sender and every restriction before saving. This creates a new diner in this browser. It won’t replace an existing profile.</p>':'')+'<form id="dinerForm">'+pointReview+
  '<label class="entry">Name or nickname<input required maxlength="40" id="personName" placeholder="e.g. Sam" value="'+esc(d.name.trim())+'"></label>'+
  '<label class="entry">Food allergies<input id="allergies" placeholder="e.g. peanuts, milk" value="'+esc(d.allergies)+'"></label><div class="small muted">Separate terms with commas. Allergy requests always include cross-contact questions.</div>'+
  '<h3>Foods to avoid</h3><div id="shortcuts">'+buttons+'</div>'+
@@ -44,6 +66,18 @@ function editDiner(index=-1,initial){
  '<p id="editError" role="status"></p><div class="btns"><button type="button" class="outline" id="cancelDiner">Cancel</button><button class="primary">Save diner</button></div></form>'+
  (old?'<div class="row"><button class="text" id="exportDiner">Download profile</button><button id="deleteDiner" class="text">Delete diner</button></div>':''));
  $('shortcuts').onclick=e=>{if(e.target.tagName==='BUTTON')e.target.setAttribute('aria-pressed',e.target.getAttribute('aria-pressed')!=='true')};
+ function saveSharedPoint(){
+   try{writePin('Their place',sharedPoint,previousPoint);return true}
+   catch{
+     $('pinError').textContent='Could not save the pin. Reopen the link to check the current location or uncheck the box to save just the diner.';
+     $('pinError').scrollIntoView({block:'center'});
+     return false;
+   }
+ }
+ if(sharedPoint){
+   $('acceptPin').checked=false;
+   if(state.people.length)$('pinOnly').onclick=()=>{if(saveSharedPoint())managePeople()};
+ }
  $('cancelDiner').onclick=managePeople;
  $('dinerForm').onsubmit=e=>{
   e.preventDefault();
@@ -57,6 +91,7 @@ function editDiner(index=-1,initial){
   const person=Party.profile({name,allergies:$('allergies').value,avoid,foods,
     contact:$('contact').value,cooked:$('cooked').checked,active:old?old.active:true,
     exclude:[...document.querySelectorAll('.inc:not(:checked)')].map(el=>el.value)},d.id);
+  if(sharedPoint&&$('acceptPin').checked&&!saveSharedPoint())return;
   if(old){person.version=old.version+1;state.people[index]=person}
   else state.people.push(person);
   persist();render();managePeople();

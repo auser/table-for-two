@@ -10,6 +10,116 @@ function pins(){
  }catch{}
  return result;
 }
+// Keep location storage independent of diner records and exports. Don't
+// replace a pin that changed in another tab after the preview was shown.
+function writePin(slot,p,expected){
+ if(!slots.includes(slot)||!Outings.inBay(p))throw Error();
+ const data=pins(),previous=data[slot];
+ if(previous?.lat!==expected?.lat||previous?.lng!==expected?.lng)throw Error();
+ data[slot]={lat:p.lat,lng:p.lng};
+ localStorage.setItem(pinKey,JSON.stringify(data));
+ if(trip.point?.name===slot||trip.point?.name==='Halfway'&&slot!=='Date spot')clearPlan();
+ return data[slot];
+}
+function forgetPin(slot,expected){
+ const data=pins();
+ if(!expected||data[slot]?.lat!==expected.lat||data[slot]?.lng!==expected.lng)throw Error();
+ delete data[slot];
+ localStorage.setItem(pinKey,JSON.stringify(data));
+ if(trip.point?.name===slot||trip.point?.name==='Halfway'&&slot!=='Date spot')clearPlan();
+}
+function placeFields(){
+ return (
+  '<div class="pinSearch"><label class="entry">Bay Area place or coordinates<input autocomplete="off" spellcheck="false" maxlength="150" id="address" placeholder="Ferry Building, SF"></label>'+
+  '<button class="outline" type="button" id="findPin">Find place</button></div>'+
+  '<p class="small muted">Find place sends place names or addresses to Photon. For privacy, use your location or paste latitude, longitude. Nearby searches use a rounded point.</p>'+
+  '<div id="pinList"></div><p role="status" class="small" id="pinFeedback"></p>');
+}
+function connectPlaceLookup(form,choose){
+ let serial=0,locating=false;
+ const input=$('address'),feedback=$('pinFeedback');
+ const valid=n=>n===serial&&modal.open&&form.isConnected;
+ function reset(){
+   serial++;locating=false;input.value='';$('pinList').replaceChildren();
+ }
+ function locate(){
+  const id=++serial;
+  locating=true;feedback.textContent='Locating…';
+  const failed=()=>{if(!valid(id))return;locating=false;feedback.textContent='Location unavailable. Allow location access or find a place below.'};
+  if(!navigator.geolocation)return failed();
+  navigator.geolocation.getCurrentPosition(({coords})=>{
+    if(!valid(id))return;
+    locating=false;const p={lat:coords.latitude,lng:coords.longitude,name:'Use my location'};
+    if(Outings.inBay(p))choose(p);
+    else feedback.textContent='Outside the Bay Area. Try a local place.';
+  },failed,{timeout:12000,maximumAge:60000});
+ }
+ input.oninput=()=>{serial++;locating=false;$('pinList').replaceChildren();feedback.textContent=''};
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('findPin').click()}};
+ $('findPin').onclick=async()=>{
+   const raw=input.value.trim(),id=++serial;
+   if(!raw){input.focus();return}
+   const coords=raw.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+   if(coords){
+     const p={lat:+coords[1],lng:+coords[2],name:'Selected pin'};
+     if(Outings.inBay(p))choose(p);
+     else feedback.textContent='Enter Bay Area latitude, longitude.';
+     return;
+   }
+   if(!/[a-z]/i.test(raw)){feedback.textContent='Use latitude, longitude or a place name.';return}
+   feedback.textContent='Looking up places…';
+   $('pinList').replaceChildren();
+   try{
+     const url=new URL('https://photon.komoot.io/api/');
+     url.search=new URLSearchParams({q:raw,bbox:'-123.6,36.8,-121.2,38.95',limit:5,lang:'en'});
+     const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(12000)});
+     if(!response.ok)throw Error();
+     const {features}=await response.json();
+     if(!valid(id))return;
+     for(const f of features){
+       const [lng,lat]=f.geometry.coordinates,p={lat,lng,name:'Selected place'};
+       if(!Outings.inBay(p))continue;
+       const a=f.properties,btn=document.createElement('button');
+       btn.type='button';
+       btn.textContent=[a.name,[a.housenumber,a.street].filter(Boolean).join(' '),a.city,a.postcode].filter(Boolean).join(', ');
+       btn.onclick=()=>choose(p,'From '+btn.textContent);
+       $('pinList').append(btn);
+     }
+     feedback.textContent=$('pinList').childElementCount?'Choose your starting point.':'No match. Include the city or use coordinates.';
+   }catch{if(valid(id))feedback.textContent='Place lookup unavailable. Try your location or coordinates.'}
+ };
+ function ready(){
+   if(locating){feedback.textContent='Waiting for your location…';return false}
+   if(input.value.trim()){input.focus();feedback.textContent='Choose a place or clear the search field.';return false}
+   return true;
+ }
+ return {locate,reset,ready};
+}
+function setMyPlace(back){
+ const current=pins()['My place'];
+ show('<div class="over">Starting point</div><h2 id="dt">Set my place</h2>'+
+   '<p>Choose where you’ll leave from. A nearby landmark keeps your home address private.</p>'+
+   '<form id="myPlaceForm"><button id="locateMe" class="outline" type="button">'+icon('pin')+' Use my location</button>'+
+   placeFields()+'<p class="small muted">This saves a fixed pin in this browser. You decide separately whether to share it.</p>'+
+   '<div class="btns"><button class="primary" id="saveMyPlace" disabled>'+(current?'Replace My place':'Save as My place')+'</button>'+
+   '<button type="button" class="outline" id="cancelPlace">Cancel</button></div></form>');
+ const form=$('myPlaceForm'),feedback=$('pinFeedback'),save=$('saveMyPlace');
+ let selected;
+ const lookup=connectPlaceLookup(form,(point,label)=>{
+   lookup.reset();selected=point;save.disabled=false;
+   feedback.textContent=label||'Selected '+(point.name==='Use my location'?'current location':'coordinates')+' · '+point.lat.toFixed(3)+', '+point.lng.toFixed(3);
+ });
+ $('locateMe').onclick=()=>{selected=null;save.disabled=true;lookup.locate()};
+ $('address').addEventListener('input',()=>{selected=null;save.disabled=true});
+ $('cancelPlace').onclick=()=>back();
+ form.onsubmit=e=>{
+   e.preventDefault();
+   if(!selected||!lookup.ready())return;
+   try{writePin('My place',selected,current)}
+   catch{feedback.textContent='Could not save. Check browser storage and reopen My place.';return}
+   back();
+ };
+}
 function pointFor(name,data=pins()){
  if(name==='Halfway'&&data[slots[0]]&&data[slots[1]]){
    const a=data[slots[0]],b=data[slots[1]];
@@ -157,17 +267,14 @@ function applyPlan(next,main=false){
 function editPlan(initial=trip,requested=''){
  const startMode=requested||(initial.drive?.points.length===2?'both':initial.drive?'one':'miles');
  const data=pins(),now=Outings.pacific();
- let point=initial.point,serial=0,locating=false;
+ let point=initial.point;
  const city=areaSearch&&!areaSearch.city.pin?areaSearch.city:null;
  const current=city?city.name+' center':saved?'Saved places':'Current results';
  show('<h2 id="dt">Distance &amp; hours</h2><form id="planForm">'+
   '<label class="entry">Compare by<select id="travelMode">'+opts([['miles','Distance'],['one','Drive time'],['both','Similar drives from both homes']],startMode)+'</select></label>'+
   '<h3>Start from</h3><div class="pinActions" id="pinActions"></div>'+
-  '<p class="small muted">Choose your location or find a place. Save each home below to compare drives on this device.</p>'+
-  '<div class="pinSearch"><label class="entry">Bay Area place or coordinates<input autocomplete="off" spellcheck="false" maxlength="150" id="address" placeholder="Ferry Building, SF"></label>'+
-  '<button class="outline" type="button" id="findPin">Find place</button></div>'+
-  '<p class="small muted">Find place sends place names or addresses to Photon. For privacy, use your location or paste latitude, longitude. Nearby searches use a rounded point.</p>'+
-  '<div id="pinList"></div><p role="status" class="small" id="pinFeedback"></p>'+
+  '<p class="small muted">Save your starting point below or in Diners. A friend can include theirs in a private preferences link.</p>'+
+  placeFields()+
   '<label class="entry" id="storePin">Remember on this device<select id="pinSlot">'+opts([['','Just this search'],...slots.map(n=>[n,n+(data[n]?' (replace)':'')])],'')+'</select></label>'+
   '<button class="outline" type="button" id="savePin" hidden>Save pin</button>'+
   '<p class="small" id="pinSummary"></p>'+
@@ -185,8 +292,8 @@ function editPlan(initial=trip,requested=''){
   '<label class="entry">Arrival<input id="tripHour" type="time" value="'+(initial.time||'19:00')+'"></label></div>'+
   '<p class="small muted">Choose a date and arrival time for typical traffic then. Otherwise drive estimates assume leaving now. Open filters hide unclear hours. Check holiday hours and kitchen closing times.</p>'+
   '<div class="btns"><button type="submit" class="primary">Apply filters</button><button type="button" class="outline" id="cancelPlan">Cancel</button></div></form>');
- const form=$('planForm'),feedback=$('pinFeedback'),input=$('address');
- const valid=n=>n===serial&&modal.open&&$('planForm')===form;
+ const form=$('planForm'),feedback=$('pinFeedback');
+ const lookup=connectPlaceLookup(form,choose);
  const time=()=>{
    const at=$('timeMode').value==='at';
    $('tripTime').hidden=!at;
@@ -211,25 +318,14 @@ function editPlan(initial=trip,requested=''){
  $('travelMode').onchange=controls;
  $('pinSlot').onchange=controls;
  function choose(value,label){
-   serial++;locating=false;point=value;input.value='';$('pinList').replaceChildren();
+   lookup.reset();point=value;
    const names=[current,'Use my location',...Object.keys(data)];
    if(pointFor('Halfway',data))names.push('Halfway');
    $('pinActions').innerHTML=names.map((n,i)=>'<button type="button" '+(n==='Halfway'?'data-half ':'')+'data-pin="'+i+'" aria-pressed="'+(point?point.name===n:i===0)+'">'+esc(n)+'</button>').join('');
    $('pinActions').onclick=e=>{
      const key=e.target.closest('[data-pin]')?.dataset.pin;
      if(!key)return;
-     if(key==='1'){
-       const id=++serial;
-       locating=true;feedback.textContent='Locating…';
-       const failed=()=>{if(!valid(id))return;locating=false;feedback.textContent='Location unavailable. Allow location access or find a place below.'};
-       if(!navigator.geolocation)return failed();
-       navigator.geolocation.getCurrentPosition(({coords})=>{
-         if(!valid(id))return;
-         locating=false;const p={lat:coords.latitude,lng:coords.longitude,name:'Use my location'};
-         if(Outings.inBay(p))choose(p);
-         else feedback.textContent='Outside the Bay Area. Try a local place.';
-       },failed,{timeout:12000,maximumAge:60000});
-     }else choose(pointFor(names[key],data));
+     if(key==='1')lookup.locate();else choose(pointFor(names[key],data));
    };
    $('storePin').hidden=!point||!!data[point.name]||point.name==='Halfway';
    $('pinSlot').value='';
@@ -241,65 +337,26 @@ function editPlan(initial=trip,requested=''){
    const slot=$('pinSlot').value;
    if(!slot||!point)return true;
    try{
-     const stored={...pins(),[slot]:{lat:point.lat,lng:point.lng}};
-     localStorage.setItem(pinKey,JSON.stringify(stored));
-     data[slot]=stored[slot];
+     data[slot]=writePin(slot,point,data[slot]);
      for(const opt of $('pinSlot').options)if(opt.value===slot)opt.textContent=slot+' (replace)';
      choose(pointFor(slot,data),slot+' saved on this device.');
      return true;
-   }catch{feedback.textContent='Storage unavailable. Choose Just this search.';return false}
+   }catch{feedback.textContent='Could not save. Reopen the planner to check saved pins or choose Just this search.';return false}
  }
- $('savePin').onclick=()=>{if(!input.value.trim()&&!locating)savePin()};
+ $('savePin').onclick=()=>{if(lookup.ready())savePin()};
  choose(point);
  $('forgetPin').onclick=()=>{
    const name=point.name;
    try{
-     const remaining=pins();delete remaining[name];
-     localStorage.setItem(pinKey,JSON.stringify(remaining));delete data[name];
-     if(trip.point?.name===name||trip.point?.name==='Halfway')clearPlan();
+     forgetPin(name,data[name]);delete data[name];
      for(const opt of $('pinSlot').options)if(opt.value===name)opt.textContent=name;
      choose(null,'Pin removed from this device.');
    }catch{feedback.textContent='Could not remove this pin.'}
  };
- input.oninput=()=>{serial++;locating=false;$('pinList').replaceChildren();feedback.textContent=''};
- input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('findPin').click()}};
- $('findPin').onclick=async()=>{
-   const raw=input.value.trim(),id=++serial;
-   if(!raw){input.focus();return}
-   const coords=raw.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
-   if(coords){
-     const p={lat:+coords[1],lng:+coords[2],name:'Selected pin'};
-     if(Outings.inBay(p))choose(p);
-     else feedback.textContent='Enter Bay Area latitude, longitude.';
-     return;
-   }
-   if(!/[a-z]/i.test(raw)){feedback.textContent='Use latitude, longitude or a place name.';return}
-   feedback.textContent='Looking up places…';
-   $('pinList').replaceChildren();
-   try{
-     const url=new URL('https://photon.komoot.io/api/');
-     url.search=new URLSearchParams({q:raw,bbox:'-123.6,36.8,-121.2,38.95',limit:5,lang:'en'});
-     const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(12000)});
-     if(!response.ok)throw Error();
-     const {features}=await response.json();
-     if(!valid(id))return;
-     for(const f of features){
-       const [lng,lat]=f.geometry.coordinates,p={lat,lng,name:'Selected place'};
-       if(!Outings.inBay(p))continue;
-       const a=f.properties,btn=document.createElement('button');
-       btn.type='button';
-       btn.textContent=[a.name,[a.housenumber,a.street].filter(Boolean).join(' '),a.city,a.postcode].filter(Boolean).join(', ');
-       btn.onclick=()=>choose(p,'From '+btn.textContent);
-       $('pinList').append(btn);
-     }
-     feedback.textContent=$('pinList').childElementCount?'Choose your starting point.':'No match. Include the city or use coordinates.';
-   }catch{if(valid(id))feedback.textContent='Place lookup unavailable. Try your location or coordinates.'}
- };
  $('cancelPlan').onclick=()=>modal.close();
  form.onsubmit=e=>{
    e.preventDefault();
-   if(locating){feedback.textContent='Waiting for your location…';return}
-   if(input.value.trim()){input.focus();feedback.textContent='Choose a place or clear the search field.';return}
+   if(!lookup.ready())return;
    if(initial.needsPin&&!point){feedback.textContent='Choose a starting point first.';return}
    if(!savePin())return;
    let drive;

@@ -254,3 +254,15 @@ dialog{overscroll-behavior:contain}
 .driveTimes{display:grid;gap:2px;margin:8px 0;padding:9px 12px;border-radius:10px;background:#edf3ee;color:#244e3b;font-size:.9rem;font-variant-numeric:tabular-nums}
 .driveTimes small{color:#4d6255}
 @media(max-width:480px){.planBar button{font-size:.82rem;padding-inline:8px}.planBar{gap:4px}}
+.pinShare{padding:14px 16px;margin:14px 0;border-radius:12px;background:#e7eee7;color:#244e3b}
+.pinShare .checks label{font-weight:600}
+.pinShare .checks input{flex:none}
+.pinShare .text{margin:8px 0 0}
+.pinShare .btns{margin-top:10px}
+.pinShare p{margin-top:4px}
+#pinError{color:var(--red)}
+#myPlaceForm #locateMe{margin:16px 0 0;width:100%}
+#myPlaceForm .pinSearch{margin-bottom:8px}
+#myPlaceForm #pinFeedback{margin:12px 0}
+#myPlaceForm input{min-width:0}
+#sharedScope{font-weight:600;color:#244e3b}
