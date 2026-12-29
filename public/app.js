@@ -91,6 +91,7 @@ $('find').innerHTML=icon('search')+'<input type="search" maxlength="175" enterke
 function render(){
  updateFeed();
  Together.panel();
+ DateNight.prepare();
  const city=$('area').value;
  const q=query();
  const entries=catalog(q);
@@ -107,7 +108,7 @@ function render(){
 
  $('chips').innerHTML=['All',...types].map((t,i)=>'<button class="chip" data-cat="'+(i-1)+'" aria-pressed="'+(category===i-1)+'">'+t+'</button>').join('');
  const a=$('area').value;
- const browsing=planFilter(entries.filter(p=>(!saved||Together.matches(p.id))&&(category<0||category===p.cuisine)&&
+ const browsing=trip.dateNight?[]:planFilter(entries.filter(p=>(!saved||Together.matches(p.id))&&(category<0||category===p.cuisine)&&
    (!a||(a==='pen'?DinnerSearch.regions.Peninsula.includes(p.city):a==='south'?DinnerSearch.regions['South Bay'].includes(p.city):p.city===a))&&
    DinnerSearch.matches(p,discovery?{...q,text:[]}:q)&&
    (saved||!p.retired)&&(!$('autoOnly').checked||p.id.startsWith('osm'))&&
@@ -121,8 +122,8 @@ function render(){
     Number(b.fresh===true)-Number(a.fresh===true)||b.group.items.length-a.group.items.length);
  if(trip.nearest&&planOrigin())shown.sort((a,b)=>Number(blocked(a)||a.retired)-Number(blocked(b)||b.retired)||
    Number(allowed(b))-Number(allowed(a))||Number(!!a.unread)-Number(!!b.unread)||byDistance(a,b));
- shown=rankResults(shown,q);
- $('count').textContent=shown.length+(shown.length===1?' place':' places');
+ shown=trip.dateNight?DateNight.rank(entries.filter(p=>Together.matches(p.id))):rankResults(shown,q);
+ $('count').textContent=shown.length+(trip.dateNight?' ranked':'')+(shown.length===1?' place':' places');
  $('pick').disabled=!shown.some(p=>allowed(p)&&!blocked(p));
  $('showMore').hidden=shown.length<=visibleCount;
  $('showMore').textContent='Show more places ('+Math.max(0,shown.length-visibleCount)+')';
@@ -131,7 +132,7 @@ function render(){
  const badge=p.unread?(p.tried?'Unavailable':'Unchecked'):p.retired?'Archived':blocked(p)?'Cannot accommodate':g.conflicts?g.conflicts+' with conflicts':
   log.ingredients==='yes'&&log.equipment==='yes'?'Recheck on visit':g.diners.length?g.leads+'/'+g.diners.length+' with leads':'Call ahead';
  return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="'+(Together.enabled()&&Sharing.validId(p.id)&&!fav?'Save and share ':'Save ')+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body">'+Together.badge(p.id)+(p.rankLabel?'<div class="rankLabel">'+esc(p.rankLabel)+'</div>':'')+'<div class="meta"><b>'+esc(p.live?p.kind:types[p.cuisine])+'</b> · '+esc(p.area?p.area+', SF':p.city)+'</div>'+hoursLine(p)+'<h2>'+esc(p.name)+'</h2>'+(g.items.some(x=>x.agreement==='match')?'<p class="small findings">Cross-checked menu · Confirm with kitchen</p>':'')+(p.unread?'<p class="menuState">'+esc(p.dish)+(p.url?' · View website':' · Check listing')+'</p>':groupCard(p))+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">'+(p.unread?'View place':'View menu')+'</button></div></div></article>';
- }).join('')||'<div class="empty"><h2>'+(task?trip.drive&&!task.scanning?'Comparing drives…':'Checking restaurants…':saved?'No saved places here':'No matches yet')+'</h2><p>'+(task?'Menus will appear as they are read.':trip.drive?'Check the drive limits and arrival time, or try another cuisine. Only places with routes for all drivers can appear.':areaSearch?'Adjust the filters or try a wider radius. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>';
+ }).join('')||(trip.dateNight?DateNight.empty():'<div class="empty"><h2>'+(task?trip.drive&&!task.scanning?'Comparing drives…':'Checking restaurants…':saved?'No saved places here':'No matches yet')+'</h2><p>'+(task?'Menus will appear as they are read.':trip.drive?'Check the drive limits and arrival time, or try another cuisine. Only places with routes for all drivers can appear.':areaSearch?'Adjust the filters or try a wider radius. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>');
 }
 function reset(mode=false){Together.reset();leaveCity();trip={mode:'any'};for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}
 const optionsToggle=$('optionsToggle');

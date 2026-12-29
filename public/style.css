@@ -288,3 +288,20 @@ dialog{overscroll-behavior:contain}
  .pickTabs{gap:5px}
  .pickTabs .chip{flex:1;min-height:44px;padding:6px;font-size:.86rem}
 }
+#datePanel{padding:16px 18px;border:1px solid #dfdcd1;background:#fffdf9;border-radius:16px;margin:0 0 18px;overflow-wrap:anywhere}
+.dateIntro{display:flex;justify-content:space-between;align-items:center;gap:10px 20px;flex-wrap:wrap}
+.dateIntro strong{font:600 1.35rem var(--serif)}
+#datePanel p,#dateForm p{margin-top:7px}
+#dateSkipped summary{cursor:pointer;font-weight:600;color:#254736;padding:13px 0 4px}
+#datePanel .syncActions button{min-height:44px}
+.dateFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 14px}
+.dateFields input,.dateFields select{min-width:0;max-width:100%;min-height:44px}
+@media(max-width:420px){.dateFields{grid-template-columns:1fr}#datePanel{padding:12px}.dateIntro>.primary{width:100%}}
+
+.dateBest{margin-top:12px;display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;justify-content:space-between;width:100%;border-radius:10px;padding:12px;text-align:left;background:#e1efe4;color:#16482e}
+.dateBest span{font-weight:650}
+.dateBest:hover{background:#d7e9dd}
+#dateHow summary{color:#495a50;padding:12px 0 4px;font-size:.9rem;cursor:pointer}
+main:has(#endDate) #pickPanel>p{display:none}
+main:has(#endDate) #pickPanel{margin-bottom:10px}
+main:has(#endDate) #pickPanel .syncActions{margin-top:6px}

@@ -193,7 +193,7 @@ const Together=(()=>{
      if(!b)return;
      if(b.dataset.list){
        view=b.dataset.list;visibleCount=36;
-       if(trip.drive)applyPlan(trip);else render();
+       if(trip.drive&&!trip.dateNight)applyPlan(trip);else render();
      }else if(b.dataset.startPicks)start(b.dataset.startPicks);
      else if(b.hasAttribute('data-pair'))managePeople();
      else if(b.hasAttribute('data-poll'))sync();
@@ -215,5 +215,5 @@ const Together=(()=>{
    window.addEventListener('pageshow',e=>{if(e.persisted)check()});
    check();
  }
- return {init,panel,badge,toggle,choose,clear,extras,lookup,matches,theirs,enabled,reset:()=>{view='mine'}};
+ return {both:()=>saved&&view==='both'&&enabled(),init,panel,badge,toggle,choose,clear,extras,lookup,matches,theirs,enabled,reset:()=>{view='mine'}};
 })();

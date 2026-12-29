@@ -20,7 +20,7 @@ function managePeople(){
  Pairing.bind();
  $('setMyPlace').onclick=()=>setMyPlace(managePeople);
  $('setTheirPlace').onclick=()=>setMyPlace(managePeople,'Their place');
- if(mine&&theirs)$('planHalfway').onclick=()=>editPlan(trip,'both');
+ if(mine&&theirs)$('planHalfway').onclick=()=>Together.both()?DateNight.edit():editPlan(trip,'both');
  if(theirs)$('removeTheirPin').onclick=()=>{
    try{
      forgetPin('Their place',theirs);

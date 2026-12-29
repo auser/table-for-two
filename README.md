@@ -68,6 +68,14 @@ The app checks for picks every minute while visible and on reopening or reconnec
 
 **Saved → Stop sharing picks → Confirm stop** withdraws your list and turns off pick sync here. Wait for an online confirmation. This preserves personal saves and the profile pairing. The other phone can stop separately. Copies already saved on either device remain there. **Diners → Disconnect** or **Stop sharing** ends the whole pairing. Both lists use the original relay record and expiry. The relay checks separate credentials, and the browser authenticates each list’s direction and revision independently. Pick activity does not extend the profile’s lifetime.
 
+### Rank mutual picks for a date
+
+Open **Saved → Both → Rank for our date**. Select the diners in **Diners** and save both starting points. If only one person has food restrictions, confirm that choice explicitly. A connected incoming profile must be included. Enter the arrival date and time in Pacific time and adjust the default limits of 45 minutes per driver and 10 minutes apart. Review the routing disclosure and choose **Rank our picks**. The two phones can compare different dates locally.
+
+The planner considers all mutual picks, independent of previous search filters. A restaurant needs a menu lead for every selected diner, no recorded refusal, listed hours covering arrival and two road estimates within the limits. More distinct options for the diner with the fewest choices come first. Ties favor the smaller driving gap, then the shorter maximum drive, then more total choices. Open the top pick for leave-by times. **Outside the ranking** explains conflicts, unavailable data, closed restaurants and trips outside the limits. Confirm ingredients, kitchen handling, special hours and last orders directly.
+
+The browser can recheck missing map listings and menus using public restaurant locations and IDs. Only public open destinations and the two rounded starting points go to OSRM. It does not receive the date or diner profiles. Historical freeway data, when available, is applied locally. There is no live incident feed. Picks and food edits update the ranking while this view is open. A changed starting point ends the comparison so that new coordinates require fresh routing consent. Leaving Both, ending the comparison or reloading clears the active route plan. Date settings are local and never added to the paired records.
+
 ### Keep one diner in sync
 
 1. On the sending phone, open **Diners → Share** beside your profile and select **Keep in sync**. To share updates to your saved starting point too, first set **My place**, then select **Include my starting point**. Review the preview and choose **Create pairing link & QR**. Send the link privately and give the code separately.

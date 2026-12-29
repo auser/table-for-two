@@ -395,7 +395,7 @@ function editPlan(initial=trip,requested=''){
 }
 function initPlan(){
  $('plan').onclick=()=>editPlan(trip,'miles');
- $('drivePlan').onclick=()=>editPlan(trip,trip.drive?.points.length===2||!trip.drive&&pointFor('Halfway')?'both':'one');
+ $('drivePlan').onclick=()=>Together.both()?DateNight.edit():editPlan(trip,trip.drive?.points.length===2||!trip.drive&&pointFor('Halfway')?'both':'one');
  $('clearPlan').onclick=clearPlan;
  $('nowOnly').onclick=()=>applyPlan({...trip,mode:trip.mode==='now'?'any':'now'});
  if(typeof window.setInterval==='function'){

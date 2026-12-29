@@ -180,26 +180,36 @@ const Drive=(()=>{
      choices.push({p,score:max+diff*2});
    });
    choices.sort((a,b)=>a.score-b.score);
+   return details(plan,origins,choices.slice(0,20).map(x=>x.p),targets.length,historical,when,arrive,signal,progress);
+ }
+ // Mutual picks already form a bounded shortlist. Check every mapped open
+ // branch, without sending diner preferences or the proposed time to OSRM.
+ async function mutual(plan,rows,when,signal,progress){
+   if(!rows.length)return;
+   return details(plan,plan.points.map(rounded),rows,rows.length,traffic(),when,true,signal,progress,true);
+ }
+ async function details(plan,origins,rows,screened,historical,when,arrive,signal,progress,all=false){
    const history=await historical;
    signal.throwIfAborted();
    plan.history=!!history;
-   plan.total=Math.min(choices.length,20);
-   plan.screened=targets.length;
+   plan.total=rows.length;
+   plan.screened=screened;
    for(let start=0;start<plan.total;start+=5){
-     const batch=choices.slice(start,start+5);
+     const batch=rows.slice(start,start+5);
      // Let each waypoint reverse direction. Only outbound legs count.
      const coords=[];
-     for(const {p} of batch)for(const home of origins)coords.push(home,destination(p));
+     for(const p of batch)for(const home of origins)coords.push(home,destination(p));
      let routes;
      try{routes=await legs(coords,signal)}
      catch(error){
        signal.throwIfAborted();
+       if(all){plan.partial=true;progress();continue}
        if(!plan.results.size)throw error;
        plan.partial=true;
        return;
      }
      signal.throwIfAborted();
-     batch.forEach(({p},i)=>{
+     batch.forEach((p,i)=>{
        const times=origins.map((_,j)=>estimate(routes[2*(i*origins.length+j)],history,when,arrive));
        const result=summary(times);
        if(result)plan.results.set(p.id,result);
@@ -207,6 +217,6 @@ const Drive=(()=>{
      progress();
    }
  }
- return {calculate,estimate,center,index,rounded,summary,compare,fits};
+ return {calculate,mutual,estimate,center,index,rounded,summary,compare,fits};
 })();
 if(typeof module!=='undefined')module.exports=Drive;
