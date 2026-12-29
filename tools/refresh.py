@@ -242,7 +242,8 @@ def candidates(data):
         address=compact(' '.join(tags.get('addr:'+f,'') for f in ['housenumber','street']))[:110]
         oid=obj['type'][0]+str(int(obj['id']))
         yield dict(name=name,city=city,cuisine=idx,address=address,area='',id='osm'+oid,
-                   phone=phone if len(phone)==10 else '',url=url,i=int(obj['id'])%10)
+                   phone=phone if len(phone)==10 else '',url=url,i=int(obj['id'])%10,
+                   coordinates=[lat,lon], openingHours=tags.get('opening_hours',''))
 
 
 def discovery():
@@ -351,6 +352,8 @@ def build(starters,prior,discovered,worker=inspect_place):
     with futures.ThreadPoolExecutor(max_workers=5) as pool:
         hits=[p for p in pool.map(worker,jobs) if p]
     for p in old.values():
+        if p['id'] in known:
+            p={**p,**{k:v for k,v in known[p['id']].items() if k in ('mapId','coordinates','openingHours')}}
         if (p['id'].startswith('osm') or (prior.get('anchors') and p.get('source'))) and (TODAY-dt.date.fromisoformat(p['checked'])).days<=90:
             if p['id'] in known and not p.get('options'):
                 p={**p,'options':known[p['id']].get('options',[])}
@@ -358,7 +361,16 @@ def build(starters,prior,discovered,worker=inspect_place):
     for p in hits:
         known[p['id']]=dict(p,first=old.get(p['id'],{}).get('first',str(TODAY)))
     rows=list(dedup(known.values()))
+    # Public OSM snapshot for pre-upgrade cached entries. Fresh tags win,
+    # including an empty schedule when a contributor removes hours.
+    snapshot=json.loads((ROOT/'tools/locations.json').read_text())
+    mapped={p['id']:p for p in pool_rows if p.get('coordinates')}
     for p in rows:
+        source=mapped.get(p.get('mapId',p['id']))
+        if not source and not p.get('coordinates'):
+            source=snapshot.get(p['id'])
+        if source:
+            p.update(coordinates=source['coordinates'],openingHours=source.get('openingHours',''))
         p['fresh']=p['id'] in {v['id'] for v in hits}
     return dict(anchors=True,places=rows,attempted=len(jobs),matched=len(hits),date=str(TODAY),
                 discovered=len(discovered),discoveryOK=bool(discovered))

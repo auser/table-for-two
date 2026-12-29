@@ -75,7 +75,13 @@
         "source": "https://nakornthaisf.com/menu",
         "checked": "2026-12-28"
       }
-    ]
+    ],
+    "mapId": "osmn6833462308",
+    "coordinates": [
+      37.7827527,
+      -122.4661985
+    ],
+    "openingHours": "Fr-Sa 11:00-22:00; Su-We 11:00-21:30"
   },
   {
     "id": "p2",
@@ -226,7 +232,13 @@
         "source": "https://www.ryokos-sf.com/menu",
         "checked": "2026-12-28"
       }
-    ]
+    ],
+    "mapId": "osmn1406188020",
+    "coordinates": [
+      37.7882028,
+      -122.4118908
+    ],
+    "openingHours": "Mo-Sa 18:00-23:30; Su 18:00-22:30"
   },
   {
     "id": "p8",
@@ -306,7 +318,13 @@
     "url": "https://sakesansanfrancisco.com/food/sashimi",
     "i": 11,
     "checked": "2026-12-28",
-    "evidence": "Sake (Salmon)$7.00 Two pieces of salmon, served as sushi or sashimi."
+    "evidence": "Sake (Salmon)$7.00 Two pieces of salmon, served as sushi or sashimi.",
+    "mapId": "osmn6833462334",
+    "coordinates": [
+      37.7830044,
+      -122.4660406
+    ],
+    "openingHours": "Mo-Su 16:00-22:00"
   },
   {
     "id": "p12",
@@ -338,7 +356,13 @@
     "url": "https://order.toasttab.com/online/lotus-thai-bistro-425-california-ave",
     "i": 13,
     "checked": "2026-12-28",
-    "evidence": "Grilled Salmon garlic lemongrass sauce$18.99"
+    "evidence": "Grilled Salmon garlic lemongrass sauce$18.99",
+    "mapId": "osmn13305745466",
+    "coordinates": [
+      37.4260788,
+      -122.1447984
+    ],
+    "openingHours": "Mo-Fr 11:00-15:00,17:00-21:30; Sa 16:00-21:30; Su off"
   },
   {
     "id": "p14",
@@ -494,7 +518,13 @@
         "checked": "2026-12-28",
         "type": "other"
       }
-    ]
+    ],
+    "mapId": "osmn3562595478",
+    "coordinates": [
+      37.3485785,
+      -121.892854
+    ],
+    "openingHours": "11:00-21:00"
   },
   {
     "id": "p18",
@@ -533,6 +563,12 @@
         "checked": "2026-12-28",
         "type": "other"
       }
-    ]
+    ],
+    "mapId": "osmn4715457056",
+    "coordinates": [
+      37.349012,
+      -121.9472647
+    ],
+    "openingHours": "Mo-Su 11:30-20:30"
   }
 ]

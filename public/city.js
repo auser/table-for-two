@@ -49,7 +49,10 @@ async function runCity(fn){
  }}
 }
 function nextRows(){
- return Live.prioritize(areaSearch.rows,category,query()).filter(p=>!p.tried);
+ const pending=Live.prioritize(areaSearch.rows,category,query()).filter(p=>!p.tried);
+ if(typeof trip==='undefined')return pending;
+ const when=whenDining(),rows=pending.filter(p=>fitsPlan(p,when));
+ return trip.nearest?rows.sort(byDistance):rows;
 }
 const menuReasons={
  identity:'Could not verify the location on another site.',
@@ -101,7 +104,8 @@ function progress(){
  $('scanProgress').value=checked.length;
  const state=!rows.length?'Try a larger distance.':!remaining?'Search complete for this selection.':
    (paused?'Paused · ':task?'Searching · ':'')+remaining+' left';
- cityStatus(city.label+' · '+rows.length+' websites within '+km+' km · '+checked.length+' checked · '+
+ const scope=city.pin||typeof trip!=='undefined'&&trip.radius?'Directory · '+rows.length+' sites in area':city.label+' · '+rows.length+' websites within '+km+' km';
+ cityStatus(scope+' · '+checked.length+' checked · '+
    found+(found===1?' menu read · ':' menus read · ')+(checked.length-found)+' unavailable · '+state);
 }
 function delay(ms,signal){
@@ -195,13 +199,14 @@ function updateCuisine(){
  }
  render();
 }
-async function selectLocation(city,signal,main=false){
- const km=Number($('radius').value);
+async function selectLocation(city,signal,main=false,ranked=main){
+ const km=trip.radius?Outings.radius(trip.radius,city.pin):Number($('radius').value);
  cityStatus('Finding restaurants near '+city.label+'…');
  const rows=await Live.nearby(city,km,signal);
  signal.throwIfAborted();
- if(main)discovery.waiting=false;
- else {
+ if(city.pin)for(const row of rows)row.km=distance(row)*1.609344;
+ if(ranked)discovery.waiting=false;
+ if(!main){
    const oldCities=[...new Set([...(areaSearch?[areaSearch.city.name]:[]),...places.map(p=>p.city),...DinnerSearch.bayCities,'South Bay','Peninsula'])];
    let words=$('search').value;
    for(const previous of oldCities.sort((a,b)=>b.length-a.length)){
@@ -237,6 +242,8 @@ function initCity(){
    clearDiscovery();
    const name=$('cityQuery').value.trim();
    if(!name)return;
+   if(trip.point)leaveCity();
+   trip={mode:trip.mode,date:trip.date,time:trip.time};
    runCity(async signal=>{
      $('cityOptions').hidden=true;
      const local=bayCenter(name);
@@ -340,9 +347,11 @@ function rankResults(places,q){
  const people=activeDiners();
  const eligible=places.filter(p=>allowed(p)&&!blocked(p));
  const ranked=MenuAssistant.shortlist(eligible,q,Party,DinnerSearch,flow.cache??=new WeakMap());
+ const nearest=trip.nearest&&planOrigin();
+ if(nearest)ranked.sort((a,b)=>byDistance(a.p,b.p));
  const list=ranked.slice(0,6);
  const context=JSON.stringify([people.map(p=>[p.id,p.version]),list.map(r=>[r.p.id,r.orders])]);
- if(flow.model&&flow.model.context!==context){
+ if(flow.model&&(nearest||flow.model.context!==context)){
    flow.model=null;
  }
  if(!people.length&&q.group){
@@ -350,12 +359,12 @@ function rankResults(places,q){
    return eligible;
  }
  const n=people.length;
- const basis=n?(n===1?'Ranked by dish options for one diner.':'Ranked for '+n+' diners. Places with more options for the most limited diner come first.'):'No diners selected. Ranked by menu options only.';
+ const basis=nearest?'Nearest first among menus passing the current checks.':n?(n===1?'Ranked by dish options for one diner.':'Ranked for '+n+' diners. Places with more options for the most limited diner come first.'):'No diners selected. Ranked by menu options only.';
  if(!ranked.length){
    rankingStatus(task||areaSearch?.auditing?'Checking menus for possible dishes…':'No menu matched all checks. Open Menu sources for dishes to verify with the kitchen.');
    return [];
  }
- if(!areaSearch?.auditing&&(!task||task.checkpoint)&&!flow.model&&!flow.inference&&!flow.aiError&&$('useAI').checked&&list.length>1){
+ if(!nearest&&!areaSearch?.auditing&&(!task||task.checkpoint)&&!flow.model&&!flow.inference&&!flow.aiError&&$('useAI').checked&&list.length>1){
    const model=flow.model={context,message:'Preparing on-device comparison…'};
    flow.inference=model;
    const current=()=>discovery===flow&&flow.model===model;
@@ -381,7 +390,7 @@ function rankResults(places,q){
  const choice=flow.model?.choice;
  const first=ranked.findIndex(r=>r.p.id===choice);
  if(first>0)ranked.unshift(...ranked.splice(first,1));
- rankingStatus(basis+' '+(flow.aiError||flow.model?.message||(list.length===1?'One menu to check.':'Using local rules.')));
+ rankingStatus(nearest?basis:basis+' '+(flow.aiError||flow.model?.message||(list.length===1?'One menu to check.':'Using local rules.')));
  return ranked.map(({p,orders,minimum},i)=>{
    // Keep the dish shown in each card and its kitchen script in sync.
    for(const [j,d] of p.group.diners.entries()){
@@ -396,13 +405,31 @@ function rankResults(places,q){
 function submitSearch(e){
  e.preventDefault();
  clearDiscovery();
- const prompt=$('search').value.trim(),q=query();
+ const request=Outings.intent($('search').value);
+ const prompt=request.text;
+ $('search').value=prompt;
+ const q=query();
  const typed=q.areas.length===1?q.areas[0]:null;
+ if(q.cuisines.length)category=-1;
+ const timing=request.mode?{mode:request.mode,date:request.date,time:request.time}:{};
+ const point=request.origin?pointFor(slots.find(s=>s.toLowerCase()===request.origin)):trip.point;
  const selected=$('area').value;
+ if(request.origin&&!point||request.radius&&!point&&!typed&&!areaSearch&&(!selected||['pen','south'].includes(selected))){
+   editPlan({...trip,...timing,point:null,radius:request.radius||3,needsPin:true,fromSearch:true});
+   return;
+ }
+ Object.assign(trip,timing);
+ if(point&&(!q.areas.length||request.origin)){
+   applyPlan({...trip,point,radius:request.radius||trip.radius||3,nearest:request.radius||request.origin?true:trip.nearest},true);
+   return;
+ }
+ if(typed&&trip.point){
+   leaveCity();trip={mode:trip.mode,date:trip.date,time:trip.time};
+ }
+ if(request.radius)Object.assign(trip,{radius:request.radius,nearest:true});
  const locationPhrase=/\b(?:in|near|around)\s+\w/i.test(prompt);
  const name=typed||(!q.areas.length&&!locationPhrase&&(areaSearch?.city.name||(!['pen','south'].includes(selected)&&selected)));
  const city=bayCenter(name);
- if(q.cuisines.length)category=-1;
  if(!name||(!city&&!DinnerSearch.bayCities.includes(name)&&name!==areaSearch?.city.name)){
    if(q.areas.length>1||!locationPhrase){
      discovery={prompt};render();

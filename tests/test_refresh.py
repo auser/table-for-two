@@ -15,7 +15,7 @@ class RefreshTests(unittest.TestCase):
 
     def test_discover(self):
         obj={'type':'node','id':25,'lat':37.76,'lon':-122.43,
-             'tags':{'name':'Sample','cuisine':'vietnamese','website':'https://example.org'}}
+             'tags':{'name':'Sample','opening_hours':'Tu 11:00-21:00','cuisine':'vietnamese','website':'https://example.org'}}
         items=list(r.candidates({'elements':[obj]}))
         self.assertEqual(items[0]['city'],'San Francisco')
         def fetch(url):
@@ -23,6 +23,8 @@ class RefreshTests(unittest.TestCase):
         with patch.object(r,'fetch',fetch):
             result=r.build([],{},items)
         self.assertEqual(result['matched'],1)
+        self.assertEqual(result['places'][0]['coordinates'],[37.76,-122.43])
+        self.assertEqual(result['places'][0]['openingHours'],'Tu 11:00-21:00')
         self.assertIn('onion',result['places'][0]['evidence'])
         self.assertEqual(result['places'][0]['source'],'https://example.org/menu')
         old=r.build([],result,[],lambda _:None)

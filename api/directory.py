@@ -70,7 +70,7 @@ def nearby(lat,lng,km,period):
             result=[]
             for el in data['elements']:
                 geo=el.get('center',el)
-                keys=MENU_KEYS+['name','cuisine','phone','contact:phone','addr:city','addr:housenumber','addr:street']
+                keys=MENU_KEYS+['opening_hours','name','cuisine','phone','contact:phone','addr:city','addr:housenumber','addr:street']
                 tags={k:el['tags'][k] for k in keys if k in el['tags'] and len(el['tags'][k])<800}
                 result.append(dict(type=el['type'],id=el['id'],lat=geo['lat'],lon=geo['lon'],tags=tags))
             return result

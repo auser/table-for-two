@@ -150,12 +150,12 @@ dialog{overscroll-behavior:contain}
  #discover{font-size:1rem}
  .finder #understood{margin:8px 0 0;font-size:.86rem}
  #quickCities,#chips{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;padding:4px 0}
- #quickCities{margin:4px 0;grid-row:3}
+ #quickCities{margin:4px 0;grid-row:4}
  #quickCities strong{display:none}
  #quickCities button,#chips .chip{flex:none;min-height:44px;scroll-snap-align:start}
  #quickCities button:focus-visible,#chips .chip:focus-visible{outline-offset:-3px}
  #optionsToggle,#citySettings summary{font-size:.88rem;min-height:44px;color:#254736;font-weight:600}
- #optionsToggle{display:flex;align-self:start;position:relative;grid-column:1;grid-row:4;justify-content:flex-start;gap:5px}
+ #optionsToggle{display:flex;align-self:start;position:relative;grid-column:1;grid-row:5;justify-content:flex-start;gap:5px}
  #optionsToggle:before{content:'▸'}
  #optionsToggle[aria-expanded=true]:before{content:'▾'}
  #optionsToggle:has(+#options input:checked) #enabled:after{content:'On';background:#254736;color:white;border-radius:18px;padding:2px 6px;font-size:.76rem}
@@ -165,7 +165,7 @@ dialog{overscroll-behavior:contain}
  #options .filters,.searchPrefs{gap:0;flex-direction:column;align-items:stretch}
  #options .filters{padding-top:0;border-top:1px solid var(--line)}
  #options label .small{font-size:.78rem}
- #citySettings{grid-row:4;padding:0;border:0}
+ #citySettings{grid-row:5;padding:0;border:0}
  #citySettings summary{width:50%;margin-left:auto;text-align:right}
  #citySettings[open]{padding-bottom:12px}
  .tools{padding-bottom:6px}
@@ -223,3 +223,28 @@ dialog{overscroll-behavior:contain}
 #unlockCode{display:block;margin:12px 0;padding:12px 4px;background:#e5ede5;color:#234e39;text-align:center;font:600 clamp(.95rem,4.2vw,1.35rem) monospace;border-radius:12px;user-select:all}
 #keyInput{font-family:monospace}
 #preview{max-height:36dvh;overflow:auto}
+
+.planBar,.pinActions,.pinSearch,.tripTime{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.planBar{margin:7px 0}
+.planBar button,.pinActions button{border-radius:24px;border:1px solid #cdd7cf;padding:7px 13px;min-height:38px;font-size:.9rem;font-weight:600;color:#234c39}
+.planBar button[aria-pressed=true],.pinActions button[aria-pressed=true]{color:white;background:#244e3b}
+.planBar #clearPlan{border:none;text-decoration:underline;padding-inline:4px}
+#planStatus{color:#475c50}
+.hoursLine{color:#58635d;margin:5px 0;font-variant-numeric:tabular-nums}
+.hoursLine.open{color:#216443;font-weight:600}
+#planForm p{margin:8px 0}
+#planForm .entry{margin-top:10px;min-width:0}
+#planForm input,#planForm select{min-width:0;max-width:100%;min-height:44px;font:inherit;font-weight:400}
+#planForm h3{margin:18px 0 9px}
+.pinSearch label{flex:1 1 150px}
+.pinSearch{align-items:flex-end}
+.tripTime>*{flex:1 1 130px}
+#pinFeedback{color:#234c39;font-weight:600}
+#planForm .btns{margin-top:18px}
+#planForm .primary{flex:1}
+#pinList button{display:block;text-align:left;padding:9px 0;border-bottom:1px solid var(--line);width:100%}
+@media(max-width:660px){
+ .planBar{grid-row:3;gap:6px;margin:8px 0 0}
+ .planBar button,.pinActions button{min-height:44px;font-size:.84rem;padding-inline:10px}
+ #planStatus:not(:empty){flex-basis:100%}
+}

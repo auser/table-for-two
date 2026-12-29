@@ -65,9 +65,10 @@ const Live = (() => {
      const cuisine=/sushi/.test(c)?2:/japanese|ramen|yakitori/.test(c)?0:/thai/.test(c)?1:/vietnamese|pho/.test(c)?3:4;
      const number=String(t.phone||t['contact:phone']||'').split(';')[0].replace(/[^+\d]/g,'');
      const km=111.2*Math.hypot(geo.lat-city.lat,(geo.lon-city.lng)*Math.cos(city.lat*Math.PI/180));
-     out.push({id:'osm'+el.type[0]+el.id,name,url,city:city.name,location:city.label,coordinates:[geo.lat,geo.lon],
+     out.push({id:'osm'+el.type[0]+el.id,name,url,city:city.pin?String(t['addr:city']||'Bay Area').slice(0,85):city.name,location:city.label,coordinates:[geo.lat,geo.lon],
        address:[t['addr:housenumber'],t['addr:street'],t['addr:city']].filter(Boolean).join(' ').slice(0,160),
        phone:/^\+\d{7,15}$/.test(number)?number:'',kind:c.slice(0,55)||'Restaurant',cuisine,i:el.id%10,
+       openingHours:typeof t.opening_hours==='string'?t.opening_hours:'',
        direct:!!direct,km,live:true,unread:true,dish:'Menu not checked',type:'other',note:'Open the restaurant website to verify its current menu.'});
    }
    return out.sort((a,b)=>a.km-b.km);

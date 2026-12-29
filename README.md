@@ -14,6 +14,16 @@ The app screens every selected diner first. A place needs a possible dish for ea
 
 Enable **Cross-check menus** to compare paired descriptions on your device. The checker runs on the CPU in a separate WebAssembly worker, including on browsers without WebGPU. It downloads about 30 MB on the first eligible comparison. **Rank by preference** optionally uses WebLLM and WebGPU to reorder up to six leading options. This separate download is about 300 MB. Both preferences are stored locally. Previous AI users keep their opt-in and can change the two controls independently. Leave preference ranking off to use only the smaller model and the group ranking rules. The sentence, profiles and notes stay on the device. The main field resolves known Bay Area names locally and can send a recognized city name to the geocoder. For other places use the separate city-only control.
 
+## Distance and hours
+
+Open **Distance & hours** below search. Choose **Use my location**, enter a Bay Area venue or address and press **Find place**, or paste latitude and longitude. Select **My place**, **Their place** or **Date spot** to remember a point. Select a saved point and **Forget saved pin** to delete it. Saving both homes enables **Halfway**, their geographic midpoint. You can also apply a radius after starting a city search, or filter your Saved list locally.
+
+Set a 0.5–10 mile straight-line radius and choose **Nearest first** or **Menu match**. Travel time can differ substantially around the bay. Try “sushi within 2 miles of my place Friday at 7 pm for everyone” or “phở in San Jose open now”. Time and distance filters are shown below the search box until cleared. The regular group checks still determine eligibility. Nearest-first sorting takes priority over optional AI reordering.
+
+**Open now** and scheduled arrival times use Pacific time and public OpenStreetMap weekly hours in the Bay Area. Unclear or missing hours never pass an open filter. Split shifts, overnight service and explicit days off are supported. Special dates, holiday changes, kitchen hours, waits and reservations require confirmation. The bundled map snapshot fills gaps in older cached entries only. Not every restaurant has a mapped location or schedule.
+
+**Privacy** — Pins are optional and saved locally as coordinates. They are excluded from pick links, QR codes and diner profiles. On-demand searches around a pin send a center rounded to 0.01° and an expanded lookup radius to the directory. The app checks the exact distance in the browser. This still reveals an approximate area. Find place sends typed addresses or venue names to [Photon](https://photon.komoot.io/) for a one-off lookup. Use GPS or decimal coordinates to avoid sending an address. Anyone with access to the same browser profile can see saved pins.
+
 ## Kitchen review
 
 With a limited food list active, expand **Kitchen review** to see unconfirmed dishes that deserve a phone call. The review runs locally on menu evidence as it arrives. It looks for simple preparations, a listed base food and questions that the kitchen could resolve. It requires a lead or a review path for each restricted diner. Direct conflicts, incompatible preparation requests and negative kitchen notes block the dish. These rules cannot establish a complete recipe or control for cross-contact.
@@ -75,7 +85,7 @@ For a controlled browser comparison, leave **Rank by preference** off and comple
 
 ## Plain-English search
 
-Examples include “sushi in Mountain View without peanuts”, “Thai in Santa Clara”, “chicken in San José”, “vegetarian in the South Bay” and “phở for everyone”. The browser interprets phrases with a small, deterministic English parser. Read the interpretation under the search box. Search restrictions apply to everyone temporarily. Use separate profiles for different diets. Submitting the main search starts discovery for recognized cities. Unrecognized descriptive words are preferences, not enforced dietary restrictions. It does not check hours, proximity, price, booking availability or real-time restaurant status. Any city can be entered for a personal place.
+Examples include “sushi in Mountain View without peanuts”, “Thai in Santa Clara”, “chicken in San José”, “vegetarian in the South Bay” and “phở for everyone”. The browser interprets phrases with a small, deterministic English parser. Read the interpretation under the search box. Search restrictions apply to everyone temporarily. Use separate profiles for different diets. Submitting the main search starts discovery for recognized cities. Unrecognized descriptive words are preferences, not enforced dietary restrictions. Price, booking availability and unexpected closures are not checked. Any city can be entered for a personal place.
 
 ## Privacy and storage
 
