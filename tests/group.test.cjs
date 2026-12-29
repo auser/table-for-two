@@ -82,7 +82,7 @@ test('load scripts in page order, open restaurant cards and search after upgrade
  const data={saved:['p0'],profile:{foods:{a:'Salmon · Salt'},noDairy:true},log:{p0:{notes:'test note'}}};
  const nodes={};
  const get=id=>nodes[id]??={value:'',setAttribute(){},showModal(){this.open=true},close(){this.open=false}};
- const app={document:{getElementById:get},localStorage:{getItem:()=>JSON.stringify(data),setItem(){}},
+ const app={window:{addEventListener(){}},location:{hash:''},document:{getElementById:get},localStorage:{getItem:()=>JSON.stringify(data),setItem(){}},
    fetch:async()=>({ok:true,json:async()=>({places:menu})})};
  vm.createContext(app);
  const html=fs.readFileSync('public/index.html','utf8');

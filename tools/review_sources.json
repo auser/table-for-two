@@ -1,0 +1,7 @@
+[
+ {"id":"osmn1313566127","name":"Gochi Japanese Fusion Tapas","city":"Mountain View","address":"1943 W El Camino Real","phone":"6509658301","cuisine":0,"url":"https://www.gochifusiontapas.com/regular-menu-mountain-view-gochi-fusion-tapas/","dish":"Sake Sashimi","evidence":"Sake Sashimi · fresh sliced salmon","checked":"2026-12-28"},
+ {"id":"osmn2472520693","name":"Rokko","city":"Sunnyvale","address":"190 S Frances St","phone":"4087738225","cuisine":0,"url":"https://www.rokkorestaurant.com/online-ordering-1","dish":"Salmon Shioyaki","evidence":"Salmon Shioyaki · Grilled salted salmon filet","checked":"2026-12-28"},
+ {"id":"osmn6307534104","name":"Yuki Sushi","city":"Santa Clara","address":"1827 Pruneridge Ave","phone":"4082489144","cuisine":2,"url":"https://yukisushi.com/dinner-menu/","dish":"Grilled Salmon","evidence":"Grilled Salmon · teriyaki or shioyaki (lightly salted and served with lemon)","checked":"2026-12-28"},
+ {"id":"osmn2131764360","name":"Toyo Sushi","city":"Walnut Creek","address":"2865 Ygnacio Valley Road","phone":"9259474886","cuisine":2,"url":"https://toyosushiwalnutcreek.com/order","dish":"Salmon Sashimi Appetizer","evidence":"Salmon Sashimi Appetizer (7pcs)","checked":"2026-12-28"},
+ {"id":"osmn5333508202","name":"Oyama Sushi","city":"Greenbrae","address":"282 Bon Air Center","phone":"4152957130","cuisine":2,"url":"https://www.doordash.com/store/oyama-sushi-greenbrae-77095/","dish":"Wild King Salmon Sashimi","evidence":"Wild King Salmon Sashimi","checked":"2026-12-28","thirdParty":true}
+]

@@ -100,7 +100,7 @@ test('the main search discovers menus, screens each guest and applies only a cur
    }
    terminate(){}
  }
- const app={document:{getElementById:get},localStorage:{getItem:k=>k.endsWith('webllm')?'on':JSON.stringify(data),setItem(){}},
+ const app={window:{addEventListener(){}},location:{hash:''},document:{getElementById:get},localStorage:{getItem:k=>k.endsWith('webllm')?'on':JSON.stringify(data),setItem(){}},
    navigator:{gpu:{}},Worker,URL,URLSearchParams,AbortController,AbortSignal,structuredClone,
    setTimeout:(fn,ms)=>{const timer={fn,ms};waits.push(timer);return timer},
    clearTimeout:timer=>{if(timer)timer.canceled=true},

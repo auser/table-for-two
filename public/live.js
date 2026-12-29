@@ -110,7 +110,7 @@ const Live = (() => {
  const price=/(?:[$£€¥₹]\s*\d+(?:[.,]\d{1,2})?|\d+[.,]\d{2}\b|\d+\s*(?:€|円|kr\b|USD|CAD|GBP|THB))/i;
  const justPrice=s=>!!s&&price.test(s)&&!s.replace(price,'').replace(/\+$/,'').trim();
  const junk=/^categories$|^premium ingredients$|^fresh .+ cuisine$|^explore |^discover |^skip to |^get our |^order now|pickup in |restaurant in |what makes |our mission|checkout|cart|loading|subtotal|total due|pickup time|sign up|add on|recommended with|^any |^all |https?:|www\.|all rights|copyright|hours|reservations?|cookie|privacy|call us|order online|sign in|add to cart|gift card|open daily|delivery|contact us|join us|directions|newsletter|welcome|our story|about us|read more|download|click here|^title:|^url source:|menu$|best in|^we |^our |^at |^located |^try our/i;
- function extract(text,source,name=''){
+ function extract(text,source,name='',overflow=null){
    const lines=text.slice(0,220000).replace(/^#{2,6}[ \t]*\r?\n/gm,'### ').split('\n').map(l=>({
      heading:/^#{2,6}\s|^\*\*/.test(l.trim()),
      value:l.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1')
@@ -127,7 +127,7 @@ const Live = (() => {
      description.skip=cost.skip=true;
    }
    const results=[],seen=new Set();
-   for(let i=0;i<lines.length&&results.length<45;i++){
+   for(let i=0;i<lines.length&&results.length<(overflow?140:45);i++){
      const {value,heading,description,skip}=lines[i];
      if(skip)continue;
      if(value.length>200||/^\(.*\)$/.test(value)||junk.test(value)||!/\p{L}{2}/u.test(value)||norm(value)===norm(name))continue;
@@ -161,6 +161,7 @@ const Live = (() => {
      results.push({dish,evidence,source,type:'other',checked:new Date().toISOString().slice(0,10),
        uncertain:!recognized||missingContext||(!description&&!priced&&!nearPrice&&value===value.toUpperCase())||evidence.length>=320});
    }
+   if(overflow)overflow.push(...results.splice(45));
    return results.sort((a,b)=>Number(a.uncertain)-Number(b.uncertain));
  }
  async function read(url,signal){
@@ -207,7 +208,7 @@ const Live = (() => {
    return result;
  }
  function decode(data,name){
-   const dishes=new Map(),today=new Date().toISOString().slice(0,10);
+   const overflow=[],dishes=new Map(),today=new Date().toISOString().slice(0,10);
    for(const page of data.pages||[]){
      const url=website(page.source);
      if(!url||typeof page.text!=='string')continue;
@@ -232,7 +233,15 @@ const Live = (() => {
      }
      const lines=page.text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
      const prices=lines.filter(x=>price.test(x)).length;
-     for(const item of extract(page.text,source,name)){
+     // Keep the ranked parser's 45-item boundary. Additional short
+     // excerpts go in a separate local review buffer, never into reconcile().
+     const more=!document&&(page.anchor||page.branch)?[]:null;
+     const menu=extract(page.text,source,name,more);
+     for(const item of more||[]){
+       if(overflow.length>=70)break;
+       if(!item.uncertain)overflow.push({...item,sourceLabel:label,uncertain:true});
+     }
+     for(const item of menu){
        if(!document&&!prices&&!page.items?.length&&item.uncertain)continue;
        if(!foods.test(norm(item.dish+' '+item.evidence))&&!prices)continue;
        add(item);
@@ -259,6 +268,13 @@ const Live = (() => {
    }
    const score=x=>!x.uncertain?0:x.agreement==='pending'?1:x.agreement==='conflict'?2:x.references?3:4;
    const items=[...dishes.values()].map(reconcile).sort((a,b)=>score(a)-score(b)).slice(0,45);
+   const extra=new Map();
+   for(const row of overflow){
+     const key=norm(row.dish);
+     if(!dishes.has(key))extra.set(key,extra.has(key)?null:row);
+   }
+   const remaining=[...extra.values()].filter(Boolean);
+   if(remaining.length)items[0].reviewEvidence=remaining;
    if(data.web)items[0].web=data.web;
    return items;
  }

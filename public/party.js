@@ -134,14 +134,16 @@ const Party = (() => {
     return JSON.stringify([p.group.diners.map(d=>[d.person.id,d.person.version,d.person.cooked,d.best.item.dish,d.person.filterKey]).sort(),
       p.group.items.map(i=>[i.dish,i.evidence])]);
   }
-  function call(p){
+  function call(p,checks=[]){
     const lines=p.group.diners.map(({person,best},i)=>{
       const line=['Guest '+(i+1)+'.'];
       if(person.cooked)line.push('Fully cooked food only.');
       if(person.allergies)line.push('Food allergies — '+person.allergies+'.');
       if(person.avoid)line.push('Dietary requests and exclusions — '+person.avoid+'.');
       if(Object.keys(person.foods).length)line.push('We have a limited food list and need to check every ingredient.');
-      line.push(best.level!==0?'Can the chef suggest a different dish?':'Could you review '+best.item.dish+' with us?');
+      const review=checks.find(x=>x.id===person.id);
+      if(review)line.push('Could we ask about '+review.item.dish+'? '+review.question);
+      else line.push(best.level!==0?'Can the chef suggest a different dish?':'Could you review '+best.item.dish+' with us?');
       if(person.contact==='avoid'||person.allergies)line.push('Can you prevent cross-contact, including shared oil, surfaces and utensils?');
       return line.join(' ');
     });

@@ -14,6 +14,18 @@ The app screens every selected diner first. A place needs a possible dish for ea
 
 Enable **Cross-check menus** to compare paired descriptions on your device. The checker runs on the CPU in a separate WebAssembly worker, including on browsers without WebGPU. It downloads about 30 MB on the first eligible comparison. **Rank by preference** optionally uses WebLLM and WebGPU to reorder up to six leading options. This separate download is about 300 MB. Both preferences are stored locally. Previous AI users keep their opt-in and can change the two controls independently. Leave preference ranking off to use only the smaller model and the group ranking rules. The sentence, profiles and notes stay on the device. The main field resolves known Bay Area names locally and can send a recognized city name to the geocoder. For other places use the separate city-only control.
 
+## Kitchen review
+
+With a limited food list active, expand **Kitchen review** to see unconfirmed dishes that deserve a phone call. The review runs locally on menu evidence as it arrives. It looks for simple preparations, a listed base food and questions that the kitchen could resolve. It requires a lead or a review path for each restricted diner. Direct conflicts, incompatible preparation requests and negative kitchen notes block the dish. These rules cannot establish a complete recipe or control for cross-contact.
+
+The first 45 parsed dishes keep their existing ranking logic. A separate buffer checks additional excerpts on identified pages. The scheduled refresh also rechecks a small set of previously located public ordering pages. If fetching fails, a dated excerpt can be shown for up to 60 days. Readable changes and branch mismatches suppress that excerpt. These supplemental entries cannot qualify for ranking, AI selection or Pick a place. No profile is included in the catalog.
+
+## Share with someone
+
+Choose **Share** for a selection of up to 12 saved or visible public places, or **Share place** inside one restaurant. Links encode public IDs and, for live listings, approximate restaurant coordinates in the fragment. A link is readable by anyone who receives it. There is no sender profile, recorded kitchen decision or user-supplied restaurant URL in the link. The recipient opens their own catalog and can request additional map lookups. Each phone applies its own active diners. Use Save to keep favorites and send back another selection. Manual entries stay local.
+
+**Diners → Share** previews a single profile. The nickname is optional. This sends or downloads an unencrypted JSON copy. Use a trusted private channel with the diner's consent. On the other device, use **Diners → Import**, review the settings, and save as a new diner. Nothing syncs automatically.
+
 ## Search a city
 
 Pick a Bay Area shortcut for a live scan. For another location, open **Other cities & search radius**, enter a city, choose a distance and press **Search city**. The five Bay Area shortcuts resolve directly to their California city centers. The first match starts automatically. Change the selected region if needed. The distance is from the city center and can include nearby towns. Select a cuisine or enter a food filter before searching to prioritize scans. The scan continues automatically. To prioritize one unchecked card, choose **Check this menu**. **Saved** retains the latest available snapshot for places you save in this browser. Verify availability with the kitchen each time.

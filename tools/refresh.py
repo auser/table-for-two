@@ -375,7 +375,12 @@ def main():
     report=build(starters,previous,new)
     if not report['matched']:
         print('::warning::No new menu evidence. Serving retained and starter entries only.')
-    data=json.dumps(report,ensure_ascii=False)
+    # Keep supplemental, unverified ordering pages out of the ranked cache.
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from tools import review_sources
+    supplemental=review_sources.collect()
+    data=json.dumps(dict(report,reviewSources=supplemental),ensure_ascii=False)
     CACHE.parent.mkdir(exist_ok=True)
     CACHE.write_text(json.dumps(dict(report,directory=new or previous.get('directory',[])),ensure_ascii=False))
     OUT.write_text(data)

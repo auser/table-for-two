@@ -8,11 +8,11 @@ function profileBar(){
  if(!activeDiners().length)$('matchesOnly').checked=false;
 }
 function managePeople(){
- const list=state.people.map((d,i)=>'<div class="personRow"><label><input type="checkbox" data-member="'+i+'" '+(d.active?'checked':'')+'> '+shortName(d)+'</label><button class="outline" data-edit="'+i+'" aria-label="Edit '+shortName(d)+'">Edit</button></div>').join('');
- show('<div class="over">Group dining</div><h2 id="dt">Who’s eating?</h2><p class="muted">Check the diners joining this meal. Each person can have a different dish.</p><div id="members">'+list+'</div><div class="btns"><button id="createPerson" class="primary">Add a diner</button><button id="done" class="outline">Done</button></div><label class="entry">Import one diner or an original food list<input id="import" type="file" accept=".json,application/json"></label><div id="result" role="status"></div><p class="muted small">Use nicknames and ask before recording someone’s restrictions. Data stays in this browser on this web origin. Anyone with access to this browser profile can read it.</p>');
+ const list=state.people.map((d,i)=>'<div class="personRow"><label><input type="checkbox" data-member="'+i+'" '+(d.active?'checked':'')+'> '+shortName(d)+'</label><button class="outline" data-profile="'+i+'" aria-label="Share preferences for '+shortName(d)+'">Share</button><button class="outline" data-edit="'+i+'" aria-label="Edit '+shortName(d)+'">Edit</button></div>').join('');
+ show('<div class="over">Group dining</div><h2 id="dt">Who’s eating?</h2><p class="muted">Check the diners joining this meal. Each person can have a different dish.</p><div id="members">'+list+'</div><div class="btns"><button id="createPerson" class="primary">Add a diner</button><button id="done" class="outline">Done</button></div><label class="entry">Import a shared profile or food list<input id="import" type="file" accept=".json,application/json"></label><div id="result" role="status"></div><p class="muted small">Use nicknames and ask before recording someone’s restrictions. Data stays in this browser on this web origin. Anyone with access to this browser profile can read it.</p>');
  $('done').onclick=()=>modal.close();
  $('members').onchange=e=>{state.people[+e.target.dataset.member].active=e.target.checked;persist();render()};
- $('members').onclick=e=>{const b=e.target.closest('button');if(b)editDiner(+b.dataset.edit)};
+ $('members').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-profile'))shareProfile(state.people[+b.dataset.profile]);else editDiner(+b.dataset.edit)};
  $('createPerson').onclick=()=>editDiner();
  $('import').onchange=async()=>{
   const file=$('import').files[0];if(!file)return;

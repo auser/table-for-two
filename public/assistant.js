@@ -34,7 +34,7 @@ const MenuAssistant=(()=>{
  function choices(places,q,one,party,search,limit=6) {
    const rows=[],score=preference(q,search);
    for(const p of places){
-     if(p.unread||p.retired||p.group.conflicts||p.group.unknown)continue;
+     if(p.reviewIndex||p.unread||p.retired||p.group.conflicts||p.group.unknown)continue;
      if(!search.matches(p,{...q,text:[]}))continue;
      // Preserve the original search, full profile, notes and scope. Additional
      // requests can only narrow the already eligible choices for each diner.

@@ -26,11 +26,15 @@ let saved=false,category=-1,shown=[],previous=null;
 function query(){
  return DinnerSearch.parse($('search').value,[...state.custom,...places,...(areaSearch?.rows||[]),...Object.values(state.archive||{})].map(p=>p.city));
 }
-function catalog(q=query()){
+function searchDiners(q){
  const diners=activeDiners().map(d=>({...d,avoid:[d.avoid,...q.avoid].filter(Boolean).join(', '),cooked:d.cooked||q.cooked}));
  if(!diners.length&&(q.avoid.length||q.cooked||q.foods.length))diners.push(Party.profile({name:'Search',avoid:q.avoid.join(', '),cooked:q.cooked},'temp'));
- const current=areaSearch?areaSearch.rows:[...state.custom,...places];
  for(const d of diners)d.filterKey=q.avoid.join('|');
+ return diners;
+}
+function catalog(q=query()){
+ const diners=searchDiners(q);
+ const current=areaSearch?areaSearch.rows:[...state.custom,...places];
  if(areaSearch){
    // A new menu should not re-evaluate every previous dish. Reset the
    // per-search cache on any profile or filter change.
@@ -53,7 +57,7 @@ function remember(p){
  if(p.id.startsWith('osm')){
   if(p.live&&p.unread&&state.archive?.[p.id]?.evidence&&(isSaved(p.id)||state.log[p.id]))return;
   state.archive??={};
-  const {group,...item}=p;
+  const {group,fromShare,rankLabel,reviewEvidence,...item}=p;
   if(isSaved(p.id)||state.log[p.id])state.archive[p.id]=item;
   else delete state.archive[p.id];
  }
@@ -76,7 +80,7 @@ function currentLog(p){
  return {...log,ingredients:log.ingredients==='no'?'no':'',equipment:log.equipment==='no'?'no':'',prior:!!log.date};
 }
 const blocked=p=>['ingredients','equipment'].some(k=>currentLog(p)[k]==='no');
-const allowed=p=>!p.unread&&(p.group.leads>0||(!p.group.diners.length&&!p.uncertain&&!Party.codes(p).length))&&!p.retired&&!p.group.conflicts&&!p.group.unknown;
+const allowed=p=>!p.reviewIndex&&!p.unread&&(p.group.leads>0||(!p.group.diners.length&&!p.uncertain&&!Party.codes(p).length))&&!p.retired&&!p.group.conflicts&&!p.group.unknown;
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
 $('add').innerHTML=icon('plus')+'<span class="longLabel">New place</span><span class="shortLabel">Add</span>';
@@ -102,12 +106,15 @@ function render(){
 
  $('chips').innerHTML=['All',...types].map((t,i)=>'<button class="chip" data-cat="'+(i-1)+'" aria-pressed="'+(category===i-1)+'">'+t+'</button>').join('');
  const a=$('area').value;
- shown=entries.filter(p=>(!saved||isSaved(p.id))&&(category<0||category===p.cuisine)&&
+ const browsing=entries.filter(p=>(!saved||isSaved(p.id))&&(category<0||category===p.cuisine)&&
    (!a||(a==='pen'?DinnerSearch.regions.Peninsula.includes(p.city):a==='south'?DinnerSearch.regions['South Bay'].includes(p.city):p.city===a))&&
-   DinnerSearch.matches(p,discovery?{...q,text:[]}:q)&&(!(q.avoid.length||q.cooked||q.group)||allowed(p)&&!blocked(p))&&
+   DinnerSearch.matches(p,discovery?{...q,text:[]}:q)&&
    (saved||!p.retired)&&(!$('autoOnly').checked||p.id.startsWith('osm'))&&
-   (!$('matchesOnly').checked||allowed(p)&&!blocked(p))&&
-   (!$('hideDairy').checked||!p.group.items.some(item=>analyze(item).dairy)))
+   (!$('hideDairy').checked||!p.group.items.some(item=>analyze(item).dairy)));
+ renderReviews(browsing,q);
+ renderShared();
+ shown=browsing.filter(p=>(saved||!p.reviewIndex)&&
+   (!(q.avoid.length||q.cooked||q.group||$('matchesOnly').checked)||allowed(p)&&!blocked(p)))
  .sort((a,b)=>Number(blocked(a)||a.retired)-Number(blocked(b)||b.retired)||
     Number(!!a.unread)-Number(!!b.unread)||a.group.conflicts-b.group.conflicts||b.group.leads-a.group.leads||
     Number(b.fresh===true)-Number(a.fresh===true)||b.group.items.length-a.group.items.length);
@@ -130,7 +137,7 @@ $('all').onclick=()=>reset();$('saved').onclick=()=>reset(true);
 $('showMore').onclick=()=>{visibleCount+=36;render()};
 $('area').onchange=render;$('search').oninput=()=>{clearDiscovery();render()};
 $('chips').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){category=Number(b.dataset.cat);updateCuisine();$('chips').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
-function heart(id){const p=shown.find(x=>x.id===id);state.saved=isSaved(id)?state.saved.filter(v=>v!==id):[...state.saved,id];if(p)remember(p);persist();render()}
+function heart(id,p=shown.find(x=>x.id===id)){state.saved=isSaved(id)?state.saved.filter(v=>v!==id):[...state.saved,id];if(p)remember(p);persist();render()}
 $('grid').onclick=e=>{
  const save=e.target.closest('[data-save]');
  if(save){heart(save.dataset.save);return}
@@ -151,7 +158,55 @@ async function copy(t){
  try{await navigator.clipboard.writeText(t);$('feedback').textContent='Copied.';return true}
  catch{$('feedback').innerHTML='<label class="entry">Select and copy this text<textarea readonly>'+esc(t)+'</textarea></label>';$('feedback').querySelector('textarea').select();return false}
 }
-function script(p){
+function reviewFor(p,q={foods:[]}){
+ if(blocked(p)||p.retired||p.unread)return;
+ const review=KitchenReview.find(p,q,false);
+ if(review||!p.reviewEvidence?.length||allowed(p))return review;
+ const [item,...options]=p.reviewEvidence;
+ if(p.group.items.some(x=>x.agreement==='conflict'))return;
+ const group=Party.compare({...item,options},p.group.diners.map(d=>d.person),q.foods);
+ const extra=KitchenReview.find({...p,group},q,false);
+ return extra&&{p,checks:extra.checks};
+}
+function renderReviews(rows,q){
+ const box=$('kitchenList');
+ if(!activeDiners().length||discovery?.waiting){box.hidden=true;$('kitchenRows').innerHTML='';return}
+ const results=rows.map(p=>reviewFor(p,q)).filter(Boolean);
+ // A current listing wins over cached evidence. Offer a dated menu only
+ // for a verified map ID when no live menu could be read.
+ if(areaSearch&&!saved){
+   for(const p of rows){
+     if(!p.unread||!p.tried||blocked(p))continue;
+     const cached=places.find(x=>x.id===p.id&&x.reviewIndex);
+     if(!cached)continue;
+     const fallback={...cached,group:Party.compare(cached,searchDiners(q),q.foods)};
+     const review=reviewFor(fallback,q);
+     if(review)results.push(review);
+   }
+ }
+ box.hidden=!results.length;
+ $('kitchenCount').textContent='Kitchen review · '+results.length+(results.length===1?' place':' places')+' to call';
+ $('kitchenRows').innerHTML=results.map(({p,checks},i)=>
+   '<button class="reviewRow" data-review="'+i+'"><strong>'+esc(p.name)+'</strong><small>'+esc(p.address||p.city)+'</small>'+
+   checks.map(c=>'<span>'+esc(c.name)+' · '+esc(c.item.dish)+'</span>').join('')+
+   '<small>Unconfirmed · View evidence and questions →</small></button>').join('');
+ $('kitchenRows').onclick=e=>{
+   const row=e.target.closest('[data-review]');
+   if(row){const {p,checks}=results[row.dataset.review];detail(p,checks)}
+ };
+}
+function reviewPanel(checks){
+ if(!checks)return '';
+ return '<div class="box reviewBox"><h3>Kitchen review · Unconfirmed</h3>'+
+   checks.map(({item,name,issues,question})=>'<section><b>'+esc(name)+' · '+esc(item.dish)+'</b>'+
+     '<p>'+esc(item.evidence)+'</p><p class="small"><a target="_blank" rel="noopener noreferrer" href="'+esc(item.source)+'">'+
+     esc([item.sourceLabel||'Menu',item.checked].filter(Boolean).join(' · '))+'</a></p>'+
+     '<p class="small">Check · '+esc(issues.join(', '))+'</p><p>'+esc(question)+'</p></section>').join('')+
+   '<p>Confirm all ingredients and shared surfaces, utensils and oil. Skip the order if anything is unclear.</p></div>';
+}
+function script(p,reviewChecks){
+ if(reviewChecks)return Party.call(p,reviewChecks);
+
  if(p.reviewOnly)return 'Is this the current menu at your location? Could the chef confirm the full ingredients and how you handle shared equipment?'+(p.group.diners.length?'\n\n'+Party.call(p):'');
  if(p.group.diners.length)return Party.call(p);
  if(p.unread)return 'Could the chef review the recipes and shared equipment with us?';
@@ -161,20 +216,20 @@ function script(p){
  const cross=state.contact==='avoid'?'We need to avoid cross-contact. Can you use ':state.contact==='shared'?'Shared equipment is acceptable if cleaned. Could you use ':'We’re checking how shared equipment is handled. Can you use ';
  return 'Hi! I’m planning a meal at '+p.name+'. Could the chef check whether you can serve '+order+'?\n\n'+checks+extras+' Could you verify every ingredient, including any butter, milk, whey, milk powder, cooking spray or prepared sauces? We need to check any extras before ordering.\n\n'+cross+equipment+'? What else touches the food during preparation? If anything is uncertain, please let us know.';
 }
-function detail(p){
+function detail(p,checks=reviewFor(p)?.checks){
  previous=p.id;
  const log=currentLog(p), custom=p.id.startsWith('u');
  const choice=(k,label)=>'<label class="entry">'+label+'<select id="'+k+'">'+opts([['','Unconfirmed'],['yes','Kitchen confirmed'],['no','Cannot accommodate']],log[k])+'</select></label>';
  const caution=p.live?'Automatic extraction can miss ingredients. Check the source and confirm the full recipe and shared equipment.':p.type==='pho'?'Recipes vary. Review the entire broth and chicken seasoning and confirm the exact noodles. A familiar dish name alone cannot establish a match.':p.type==='raw'?'This request uses raw fish. Choose cooked salmon instead if raw fish is unsuitable.':'Ask for the exact preparation below. The standard sides and seasonings may differ.';
  show('<div class="over">'+esc(p.live?p.kind:types[p.cuisine])+' · '+esc(p.location||p.city)+'</div><h2 id="dt">'+esc(p.name)+'</h2><p class="muted">'+esc([p.address,p.city].filter(Boolean).join(', '))+'</p>'+
- '<div class="btns">'+(p.phone?'<a class="link primary" href="tel:'+(p.live?'':'+1')+p.phone+'">'+icon('phone',16)+' '+(p.live?esc(p.phone):p.phone.replace(/(\d{3})(\d{3})(\d{4})/,'$1-$2-$3'))+'</a>':'')+(p.url?link(p.source||p.url,p.unread?'Website':'Menu'):'')+link(maps(p.coordinates?p.coordinates.join(','):[p.name,p.address,p.city].join(' ')),'Map')+'<button class="outline" id="fav"></button></div>'+(p.unread||p.reviewOnly?'':'<button class="outline askLocal" id="askHere">✦ Compare dishes on this menu</button>')+
- '<p class="muted small" style="margin-top:14px">'+esc(p.note)+'</p>'+(p.unread?(areaSearch?'<button class="outline" id="readPlace">Check this menu</button>':''):groupDetails(p))+'<div class="warn">'+(blocked(p)?'Your notes say the kitchen cannot accommodate this request. ':!allowed(p)?'At least one request needs a different dish or more information. ':'')+caution+'</div>'+
- '<div class="box"><h3>Ask the kitchen</h3>'+script(p).split('\n\n').map(s=>'<p>'+esc(s)+'</p>').join('')+'<button class="outline" id="copy">'+icon('copy',17)+'Copy call script</button></div>'+
+ '<div class="btns">'+(p.phone?'<a class="link primary" href="tel:'+(p.live?'':'+1')+p.phone+'">'+icon('phone',16)+' '+(p.live?esc(p.phone):p.phone.replace(/(\d{3})(\d{3})(\d{4})/,'$1-$2-$3'))+'</a>':'')+(p.url?link(p.source||p.url,p.unread?'Website':'Menu'):'')+link(maps(p.coordinates?p.coordinates.join(','):[p.name,p.address,p.city].join(' ')),'Map')+'<button class="outline" id="fav"></button>'+(Sharing.validId(p.id)?'<button class="outline" id="shareOne">Share place</button>':'')+'</div>'+(checks||p.unread||p.reviewOnly?'':'<button class="outline askLocal" id="askHere">✦ Compare dishes on this menu</button>')+
+ reviewPanel(checks)+'<p class="muted small" style="margin-top:14px">'+esc(p.note)+'</p>'+(p.unread?(areaSearch&&!p.fromShare?'<button class="outline" id="readPlace">Check this menu</button>':''):groupDetails(p))+'<div class="warn">'+(blocked(p)?'Your notes say the kitchen cannot accommodate this request. ':!allowed(p)?'At least one request needs a different dish or more information. ':'')+caution+'</div>'+
+ '<div class="box"><h3>Ask the kitchen</h3>'+script(p,checks).split('\n\n').map(s=>'<p>'+esc(s)+'</p>').join('')+'<button class="outline" id="copy">'+icon('copy',17)+'Copy call script</button></div>'+
  '<h3>Kitchen notes</h3><p class="small muted">'+(log.prior?'Older notes are preserved. Recheck for this group and menu.':'Confirm for the whole group. Recheck each visit.')+'</p><div class="two">'+choice('ingredients','Ingredients match')+choice('equipment','Prep meets your needs')+'</div>'+
  '<label class="entry">What did they say?<textarea id="notes" maxlength="1500" placeholder="Who you spoke with, changes to request…">'+esc(log.notes)+'</textarea></label>'+
  '<div class="btns"><button class="primary" id="record">Save notes</button><button class="outline" id="another">Another pick</button></div><p id="last" class="muted small">'+(log.date?'Last saved '+esc(log.date):'')+'</p>'+(custom?'<button class="text" id="remove">Remove this place</button>':''));
- if(!p.unread&&!p.reviewOnly)$('askHere').onclick=()=>openAssistant(p);
- if(p.unread&&areaSearch)$('readPlace').onclick=()=>{
+ if($('askHere'))$('askHere').onclick=()=>openAssistant(p);
+ if($('readPlace'))$('readPlace').onclick=()=>{
    const row=areaSearch.rows.find(x=>x.id===p.id);
    modal.close();
    if(row)runCity(async signal=>{
@@ -185,8 +240,9 @@ function detail(p){
    });
  };
  const update=()=>{$('fav').innerHTML=icon('heart',17,isSaved(p.id))+(isSaved(p.id)?'Saved':'Save');$('fav').setAttribute('aria-pressed',isSaved(p.id));$('another').disabled=!shown.some(x=>x.id!==p.id&&allowed(x)&&!blocked(x))};
- update();$('fav').onclick=()=>{heart(p.id);update()};
- $('copy').onclick=async()=>{if(await copy(script(p)))$('copy').textContent='Copied'};
+ if($('shareOne'))$('shareOne').onclick=()=>sharePicks(p);
+ update();$('fav').onclick=()=>{heart(p.id,p);update()};
+ $('copy').onclick=async()=>{if(await copy(script(p,checks)))$('copy').textContent='Copied'};
  $('record').onclick=()=>{state.log[p.id]={scope:Party.scope(p),ingredients:$('ingredients').value,equipment:$('equipment').value,notes:$('notes').value,date:new Date().toLocaleString(),evidence:p.evidence};remember(p);persist();render();detail(p);$('last').scrollIntoView({block:'nearest'})};
  $('another').onclick=()=>$('pick').click();
  if(custom)$('remove').onclick=()=>{if($('remove').textContent!=='Confirm removal'){$('remove').textContent='Confirm removal';return}state.custom=state.custom.filter(x=>x.id!==p.id);state.saved=state.saved.filter(id=>id!==p.id);delete state.log[p.id];persist();modal.close();render()};
@@ -245,6 +301,9 @@ async function load(){
   const data=await res.json();
   if(!Array.isArray(data.places)||!data.places.length)throw Error();
   feed=data;places=data.places;
+  for(const r of data.reviewSources||[]){
+    if(!places.some(p=>p.id===r.id))places.push(KitchenReview.listing(r));
+  }
  }catch{
   places=await (await fetch('./starters.json')).json();
  }
@@ -252,7 +311,7 @@ async function load(){
   const log=state.log[p.id];
   if(isSaved(p.id)||log)remember(p);
  }
- persist();render();
+ initSharing();persist();render();
 }
 initCity();
 render();

@@ -190,3 +190,29 @@ dialog{overscroll-behavior:contain}
  .actions>button,.actions #assistantOpen{padding-inline:5px}
  #options label .small{flex-basis:100%;padding-left:26px}
 }
+
+#kitchenList{padding:0 16px;margin:0 0 16px;border:1px solid #e2d4b7;border-radius:14px;background:#fff9ee;color:#714617}
+#kitchenList summary{padding:13px 0;min-height:48px}
+#kitchenList p{margin:0 0 12px}
+#kitchenRows,#sharedItems{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px;margin-bottom:14px}
+.reviewRow{display:flex;align-items:start;flex-direction:column;text-align:left;padding:14px;gap:4px;background:white;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+.reviewRow strong{font:700 1.25rem var(--serif);color:var(--ink)}
+.reviewRow small{font-weight:450;color:var(--faded)}
+.reviewRow:hover{border-color:currentColor}
+.reviewBox{background:#fff9ee;border:1px solid #e2d4b7}
+.reviewBox section{padding:10px 0;border-bottom:1px solid var(--line)}
+.reviewBox section p{margin-top:6px}
+#sharedPanel{margin-top:18px}
+#sharedPanel>p{margin:10px 0}
+.selection{max-height:39dvh;overflow:auto;margin:14px 0}
+.selection label{min-height:48px;border-bottom:1px solid var(--line)}
+.selection input{flex:none}
+.personRow label{min-width:0;overflow-wrap:anywhere}
+@media(max-width:780px){
+ .bar{gap:6px;flex-wrap:wrap}
+ nav{gap:18px}
+ .personRow{gap:6px;flex-wrap:wrap}
+ .personRow label{flex-basis:100%}
+ .personRow button{flex:auto}
+ .btns{flex-wrap:wrap}
+}
