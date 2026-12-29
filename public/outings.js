@@ -93,6 +93,7 @@ const Outings=(()=>{
    text=text.replace(/\b(?:near|around|by|of) (my place|their place|date spot|me)\b/i,(_,where)=>{
      result.origin=where.toLowerCase();return ' ';
    });
+   text=text.replace(/\b(?:meet halfway|halfway(?: between (?:our homes|us|our places))?|equal drive times?|similar drives?)\b/i,()=>{result.meet=true;return ' '});
    return {...result,text:text.replace(/\s+/g,' ').trim()};
  }
  return {pacific,hours,miles,approximate,radius,inBay,intent,minutes,display};

@@ -200,7 +200,7 @@ function updateCuisine(){
  render();
 }
 async function selectLocation(city,signal,main=false,ranked=main){
- const km=trip.radius?Outings.radius(trip.radius,city.pin):Number($('radius').value);
+ const km=trip.drive?(trip.drive.points.length===2||trip.drive.max>20?20:10):trip.radius?Outings.radius(trip.radius,city.pin):Number($('radius').value);
  cityStatus('Finding restaurants near '+city.label+'…');
  const rows=await Live.nearby(city,km,signal);
  signal.throwIfAborted();
@@ -221,6 +221,8 @@ async function selectLocation(city,signal,main=false,ranked=main){
  saved=false;visibleCount=36;areaSearch={rows,city,km};shortcuts();
  $('area').value='';$('where').hidden=true;$('returnHome').hidden=false;
  render();
+ if(trip.drive)await routeMenus(rows,signal);
+ signal.throwIfAborted();
  await scanMenus(signal);
 }
 function initCity(){
@@ -359,7 +361,7 @@ function rankResults(places,q){
    return eligible;
  }
  const n=people.length;
- const basis=nearest?'Nearest first among menus passing the current checks.':n?(n===1?'Ranked by dish options for one diner.':'Ranked for '+n+' diners. Places with more options for the most limited diner come first.'):'No diners selected. Ranked by menu options only.';
+ const basis=trip.drive?'Sorted by drive time among menus passing the current checks.':nearest?'Nearest first among menus passing the current checks.':n?(n===1?'Ranked by dish options for one diner.':'Ranked for '+n+' diners. Places with more options for the most limited diner come first.'):'No diners selected. Ranked by menu options only.';
  if(!ranked.length){
    rankingStatus(task||areaSearch?.auditing?'Checking menus for possible dishes…':'No menu matched all checks. Open Menu sources for dishes to verify with the kitchen.');
    return [];
@@ -412,6 +414,14 @@ function submitSearch(e){
  const typed=q.areas.length===1?q.areas[0]:null;
  if(q.cuisines.length)category=-1;
  const timing=request.mode?{mode:request.mode,date:request.date,time:request.time}:{};
+ if(request.meet){
+   editPlan({...trip,...timing,fromSearch:true},'both');
+   return;
+ }
+ if(trip.drive&&(request.origin||request.radius||q.areas.length)){
+   leaveCity();
+   trip={mode:trip.mode,date:trip.date,time:trip.time};
+ }
  const point=request.origin?pointFor(slots.find(s=>s.toLowerCase()===request.origin)):trip.point;
  const selected=$('area').value;
  if(request.origin&&!point||request.radius&&!point&&!typed&&!areaSearch&&(!selected||['pen','south'].includes(selected))){
@@ -419,6 +429,10 @@ function submitSearch(e){
    return;
  }
  Object.assign(trip,timing);
+ if(trip.drive){
+   applyPlan(trip,true);
+   return;
+ }
  if(point&&(!q.areas.length||request.origin)){
    applyPlan({...trip,point,radius:request.radius||trip.radius||3,nearest:request.radius||request.origin?true:trip.nearest},true);
    return;

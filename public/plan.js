@@ -20,23 +20,94 @@ function pointFor(name,data=pins()){
 function whenDining(){return trip.mode==='at'?trip:Outings.pacific()}
 function planOrigin(){return trip.point||areaSearch?.city}
 function distance(p){return Outings.miles(planOrigin(),p.coordinates)}
-function byDistance(a,b){return distance(a)-distance(b)}
+function byDistance(a,b){
+ if(!trip.drive)return distance(a)-distance(b);
+ const results=trip.drive.results;
+ return Drive.compare(results.get(a.id),results.get(b.id));
+}
+function driveLabel(p,details){
+ const drive=trip.drive,result=drive.results.get(p.id);
+ if(!result)return '';
+ const lines=result.times.map((t,i)=>{
+   let text=drive.points[i].name+' · '+t.minutes+' min · '+t.miles.toFixed(1)+' mi';
+   if(details&&trip.mode==='at'){
+     const leave=Outings.minutes(trip.time)-t.minutes;
+     text+=' · Leave by '+Outings.display((leave+1440)%1440)+(leave<0?' the day before':'')+' PT';
+   }
+   return '<span>'+esc(text)+'</span>';
+ });
+ const gap=result.times.length===2?'<strong>'+result.gap+' min apart</strong>':'';
+ const covered=result.times.filter(t=>t.covered>0).length;
+ const source=!covered?'Road estimate only · No traffic data':covered===result.times.length?'Typical freeway traffic included':
+   'Freeway traffic only for '+drive.points[result.times.findIndex(t=>t.covered>0)].name;
+ return '<div class="driveTimes">'+lines.join('')+gap+'<small>'+esc(source)+'</small></div>';
+}
+function startDrive(next,main){
+ const ranked=main||!!discovery;
+ leaveCity();
+ const drive={...next.drive,results:new Map(),screened:0,total:0,history:null,partial:false,noCandidates:false};
+ trip={...next,drive,nearest:true,radius:undefined};
+ visibleCount=36;
+ $('area').value='';
+ if(ranked&&!saved)discovery={prompt:$('search').value,waiting:true};
+ runCity(async signal=>{
+   cityStatus('Finding a starting point along the driving route…');
+   render();
+   if(saved){
+     await routeMenus(catalog().filter(p=>isSaved(p.id)),signal);
+     cityStatus('');
+     return;
+   }
+   const center=await Drive.center(drive.points,signal);
+   signal.throwIfAborted();
+   await selectLocation(Outings.approximate(center),signal,false,ranked);
+ });
+}
+async function routeMenus(rows,signal){
+ const {drive,mode}=trip,when=whenDining();
+ const candidates=rows.filter(p=>p.coordinates&&Outings.inBay({lat:p.coordinates[0],lng:p.coordinates[1]})&&
+   (mode==='any'||schedule(p,when).status==='open'));
+ const list=saved?candidates.filter(p=>(category<0||category===p.cuisine)&&DinnerSearch.matches(p,query())):
+   Live.prioritize(candidates,category,query());
+ if(!list.length){
+   drive.noCandidates=true;
+   return;
+ }
+ cityStatus('Checking routes and typical freeway speeds…');
+ await Drive.calculate(drive,list,when,mode==='at',signal,()=>{
+   cityStatus('Checked '+drive.results.size+' of '+drive.total+' detailed routes.');
+   render();
+ });
+ signal.throwIfAborted();
+ render();
+}
 function schedule(p,when){
  const [lat,lng]=p.coordinates||[];
  return Outings.hours(Outings.inBay({lat,lng})?p.openingHours:null,when);
 }
 function fitsPlan(p,when){
- return (!trip.radius||distance(p)<=trip.radius)&&(trip.mode==='any'||schedule(p,when).status==='open');
+ return (!trip.drive||Drive.fits(trip.drive.results.get(p.id),trip.drive))&&(!trip.radius||distance(p)<=trip.radius)&&(trip.mode==='any'||schedule(p,when).status==='open');
 }
 function planFilter(rows){
  const when=whenDining(),parts=[],active=!!(trip.point||trip.radius||trip.mode!=='any');
  const point=planOrigin();
  if(trip.radius)parts.push('Within '+trip.radius+' mi of '+(point?.name||'city center'));
- if(trip.nearest&&point)parts.push('Nearest first');
+ if(trip.drive){
+   const d=trip.drive;
+   parts.push('Up to '+d.max+' min per driver');
+   if(d.maxMiles)parts.push('Up to '+d.maxMiles+' road mi each');
+   if(d.partial)parts.push('Some routes unavailable');
+   if(d.points.length===2)parts.push('Within '+d.gap+' min of each other');
+   if(d.noCandidates)parts.push('No mapped candidates for this cuisine and time');
+   if(d.screened)parts.push(d.results.size+' compared from '+d.screened+' mapped places');
+   if(d.history===false)parts.push('Traffic data unavailable · Road estimates only');
+   else if(d.history)parts.push('Typical freeway traffic where available · No live incidents');
+ }else if(trip.nearest&&point)parts.push('Nearest first');
  if(trip.mode==='at')parts.push('Open '+trip.date.slice(5).replace('-','/')+' at '+Outings.display(Outings.minutes(trip.time))+' PT');
  if(trip.mode==='now')parts.push('Open now · PT');
  let unknown=0;
  const filtered=rows.filter(p=>{
+   if(trip.drive&&!Drive.fits(trip.drive.results.get(p.id),trip.drive))return false;
    if(trip.radius&&!Number.isFinite(distance(p))){unknown++;return false}
    if(trip.radius&&distance(p)>trip.radius)return false;
    if(trip.mode==='any')return true;
@@ -49,14 +120,15 @@ function planFilter(rows){
  $('planStatus').textContent=parts.join(' · ');
  $('clearPlan').hidden=!active;
  $('nowOnly').setAttribute('aria-pressed',trip.mode==='now');
- $('plan').setAttribute('aria-pressed',!!trip.radius||trip.mode==='at');
+ $('drivePlan').setAttribute('aria-pressed',!!trip.drive);
+ $('plan').setAttribute('aria-pressed',!trip.drive&&(!!trip.radius||trip.mode==='at'));
  return filtered;
 }
 function hoursLine(p,details=false){
- const h=schedule(p,whenDining()),mi=distance(p);
+ const h=schedule(p,whenDining()),mi=trip.drive?Infinity:distance(p);
  const label=(Number.isFinite(mi)?(mi<0.1?'Under 0.1':mi.toFixed(1))+' mi · ':'')+
     (h.status==='unknown'?'':trip.mode==='at'?trip.date.slice(5)+' at '+Outings.display(Outings.minutes(trip.time))+' PT · ':'')+h.label;
- return '<div class="hoursLine small '+h.status+'">'+esc(label)+'</div>'+
+ return (trip.drive?driveLabel(p,details):'')+'<div class="hoursLine small '+h.status+'">'+esc(label)+'</div>'+
    (details?'<p class="small muted">'+(p.openingHours?'OpenStreetMap · '+esc(p.openingHours)+'<br>':'')+
     'Confirm hours and last orders with the restaurant.'+(Number.isFinite(mi)?' Straight-line distance from '+esc(planOrigin().name)+'.':'')+'</p>':'');
 }
@@ -66,6 +138,8 @@ function clearPlan(){
  updateCuisine();
 }
 function applyPlan(next,main=false){
+ if(next.drive)return startDrive(next,main);
+ if(trip.drive)leaveCity();
  const same=trip.point?.lat===next.point?.lat&&trip.point?.lng===next.point?.lng;
  trip=next;visibleCount=36;
  if(saved){render();return}
@@ -80,26 +154,36 @@ function applyPlan(next,main=false){
    runCity(signal=>selectLocation(city,signal,main,ranked));
  }else updateCuisine();
 }
-function editPlan(initial=trip){
+function editPlan(initial=trip,requested=''){
+ const startMode=requested||(initial.drive?.points.length===2?'both':initial.drive?'one':'miles');
  const data=pins(),now=Outings.pacific();
  let point=initial.point,serial=0,locating=false;
  const city=areaSearch&&!areaSearch.city.pin?areaSearch.city:null;
  const current=city?city.name+' center':saved?'Saved places':'Current results';
  show('<h2 id="dt">Distance &amp; hours</h2><form id="planForm">'+
+  '<label class="entry">Compare by<select id="travelMode">'+opts([['miles','Distance'],['one','Drive time'],['both','Similar drives from both homes']],startMode)+'</select></label>'+
   '<h3>Start from</h3><div class="pinActions" id="pinActions"></div>'+
-  '<p class="small muted">Use your location or find a place to set a radius. Save both homes to search halfway.</p>'+
+  '<p class="small muted">Choose your location or find a place. Save each home below to compare drives on this device.</p>'+
   '<div class="pinSearch"><label class="entry">Bay Area place or coordinates<input autocomplete="off" spellcheck="false" maxlength="150" id="address" placeholder="Ferry Building, SF"></label>'+
   '<button class="outline" type="button" id="findPin">Find place</button></div>'+
   '<p class="small muted">Find place sends place names or addresses to Photon. For privacy, use your location or paste latitude, longitude. Nearby searches use a rounded point.</p>'+
   '<div id="pinList"></div><p role="status" class="small" id="pinFeedback"></p>'+
   '<label class="entry" id="storePin">Remember on this device<select id="pinSlot">'+opts([['','Just this search'],...slots.map(n=>[n,n+(data[n]?' (replace)':'')])],'')+'</select></label>'+
+  '<button class="outline" type="button" id="savePin" hidden>Save pin</button>'+
+  '<p class="small" id="pinSummary"></p>'+
   '<button class="text" type="button" id="forgetPin">Forget saved pin</button>'+
   '<div class="tripTime" id="howFar"><label class="entry">Straight-line radius<select id="miles">'+opts([0.5,1,2,3,5,10].map(n=>[n,n+' mi']),initial.radius||3)+'</select></label>'+
   '<label class="entry">Sort by<select id="tripSort">'+opts([['distance','Nearest first'],['menu','Menu match']],initial.nearest===false?'menu':'distance')+'</select></label></div>'+
+  '<div id="byCar"><div class="tripTime"><label class="entry">Max drive<select id="driveMax">'+opts([10,15,20,30,45,60,90].map(n=>[n,n+' min']),initial.drive?.max||45)+'</select></label>'+
+  '<label class="entry" id="gapField">Max difference<select id="driveGap">'+opts([3,5,10,15,20,30].map(n=>[n,n+' min']),initial.drive?.gap??10)+'</select></label></div>'+
+  '<label class="entry">Road miles per driver<select id="roadMiles">'+opts([[0,'No mileage limit'],...[1,2,3,5,10,15,20,25,30,45,60].map(n=>[n,'Up to '+n+' mi'])],initial.drive?.maxMiles||0)+'</select></label>'+
+  '<p class="small muted">Compares up to 20 routes from 80 nearby candidates. Traffic estimates use typical Caltrans freeway speeds where available. Local streets use standard road times. No live incidents.</p>'+
+  '<label class="routeConsent"><input id="routeConsent" type="checkbox">I agree to send approximate starting points (rounded to 0.001°) and destinations to OSRM while this filter is active. Routes may be logged. Use nearby landmarks for privacy.</label>'+
+  '<p class="small muted">Routes by <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">OSRM</a> · <a href="https://benkrasnow.github.io/Bay_Area_traffic_data/" target="_blank" rel="noreferrer">Bay Area Traffic Trends</a> · About 6 MB on first use.</p></div>'+
   '<label class="entry">Hours · Pacific time<select id="timeMode">'+opts([['any','Any hours'],['now','Open now'],['at','Open at a specific time']],initial.mode)+'</select></label>'+
   '<div class="tripTime" id="tripTime"><label class="entry">Date<input id="tripDate" type="date" min="'+now.date+'" value="'+(initial.date||now.date)+'"></label>'+
   '<label class="entry">Arrival<input id="tripHour" type="time" value="'+(initial.time||'19:00')+'"></label></div>'+
-  '<p class="small muted">Open filters hide missing or unclear schedules. Check holiday hours and kitchen closing times.</p>'+
+  '<p class="small muted">Choose a date and arrival time for typical traffic then. Otherwise drive estimates assume leaving now. Open filters hide unclear hours. Check holiday hours and kitchen closing times.</p>'+
   '<div class="btns"><button type="submit" class="primary">Apply filters</button><button type="button" class="outline" id="cancelPlan">Cancel</button></div></form>');
  const form=$('planForm'),feedback=$('pinFeedback'),input=$('address');
  const valid=n=>n===serial&&modal.open&&$('planForm')===form;
@@ -108,12 +192,29 @@ function editPlan(initial=trip){
    $('tripTime').hidden=!at;
    for(const el of [$('tripDate'),$('tripHour')]){el.disabled=!at;el.required=at}
  };
+ if(startMode!=='miles'&&initial.mode==='any'&&!initial.drive){
+   $('timeMode').value='at';
+   if(now.time>='19:00')$('tripDate').value=new Date(Date.parse(now.date+'T12:00Z')+86400000).toISOString().slice(0,10);
+ }
  time();$('timeMode').onchange=time;
+ function controls(){
+   const mode=$('travelMode').value,both=mode==='both';
+   const half=$('pinActions').querySelector('[data-half]');
+   if(half)half.hidden=mode!=='miles';
+   $('byCar').hidden=mode==='miles';
+   $('routeConsent').required=mode!=='miles';
+   $('gapField').hidden=!both;
+   $('howFar').hidden=mode!=='miles'||!point&&!city;
+   $('savePin').hidden=!$('pinSlot').value;
+   $('pinSummary').textContent=both?slots.slice(0,2).map(s=>s+(data[s]?' ✓':' needed')).join(' · '):'';
+ }
+ $('travelMode').onchange=controls;
+ $('pinSlot').onchange=controls;
  function choose(value,label){
    serial++;locating=false;point=value;input.value='';$('pinList').replaceChildren();
    const names=[current,'Use my location',...Object.keys(data)];
    if(pointFor('Halfway',data))names.push('Halfway');
-   $('pinActions').innerHTML=names.map((n,i)=>'<button type="button" data-pin="'+i+'" aria-pressed="'+(point?point.name===n:i===0)+'">'+esc(n)+'</button>').join('');
+   $('pinActions').innerHTML=names.map((n,i)=>'<button type="button" '+(n==='Halfway'?'data-half ':'')+'data-pin="'+i+'" aria-pressed="'+(point?point.name===n:i===0)+'">'+esc(n)+'</button>').join('');
    $('pinActions').onclick=e=>{
      const key=e.target.closest('[data-pin]')?.dataset.pin;
      if(!key)return;
@@ -133,9 +234,22 @@ function editPlan(initial=trip){
    $('storePin').hidden=!point||!!data[point.name]||point.name==='Halfway';
    $('pinSlot').value='';
    $('forgetPin').hidden=!data[point?.name];
-   $('howFar').hidden=!point&&!city;
+   controls();
    feedback.textContent=label||(point?'From '+(point.name==='Use my location'?'your current location':point.name):'');
  }
+ function savePin(){
+   const slot=$('pinSlot').value;
+   if(!slot||!point)return true;
+   try{
+     const stored={...pins(),[slot]:{lat:point.lat,lng:point.lng}};
+     localStorage.setItem(pinKey,JSON.stringify(stored));
+     data[slot]=stored[slot];
+     for(const opt of $('pinSlot').options)if(opt.value===slot)opt.textContent=slot+' (replace)';
+     choose(pointFor(slot,data),slot+' saved on this device.');
+     return true;
+   }catch{feedback.textContent='Storage unavailable. Choose Just this search.';return false}
+ }
+ $('savePin').onclick=()=>{if(!input.value.trim()&&!locating)savePin()};
  choose(point);
  $('forgetPin').onclick=()=>{
    const name=point.name;
@@ -187,22 +301,36 @@ function editPlan(initial=trip){
    if(locating){feedback.textContent='Waiting for your location…';return}
    if(input.value.trim()){input.focus();feedback.textContent='Choose a place or clear the search field.';return}
    if(initial.needsPin&&!point){feedback.textContent='Choose a starting point first.';return}
-   const slot=$('pinSlot').value;
-   if(slot&&point){
-     try{
-       localStorage.setItem(pinKey,JSON.stringify({...pins(),[slot]:{lat:point.lat,lng:point.lng}}));
-       point={...point,name:slot};
-     }catch{feedback.textContent='Storage unavailable. Choose Just this search.';return}
+   if(!savePin())return;
+   let drive;
+   const travel=$('travelMode').value;
+   if(travel!=='miles'){
+     const both=travel==='both';
+     const starts=both?slots.slice(0,2).map(s=>pointFor(s,data)):[point];
+     if(!starts.every(Boolean)||!both&&point.name==='Halfway'){
+       feedback.textContent=both?'Save My place and Their place first.':'Choose a starting point first.';
+       feedback.scrollIntoView({block:'center'});return;
+     }
+     if($('timeMode').value==='at'){
+       const latest=Outings.pacific();
+       if($('tripDate').value+$('tripHour').value<=latest.date+latest.time){
+         feedback.textContent='Choose a future arrival time or Open now.';feedback.scrollIntoView({block:'center'});return;
+       }
+     }
+     if(!both&&starts[0].name==='Use my location')starts[0]={...starts[0],name:'Current location'};
+     drive={points:starts,maxMiles:+$('roadMiles').value,max:+$('driveMax').value,gap:+$('driveGap').value};
+     if(both)point=pointFor('Halfway',data);
    }
    if(point?.name==='Use my location')point={...point,name:'Current location'};
    const mode=$('timeMode').value;
    modal.close();
-   applyPlan({point,mode,...(mode==='at'?{date:$('tripDate').value,time:$('tripHour').value}:{}),
+   applyPlan({point,mode,drive,...(mode==='at'?{date:$('tripDate').value,time:$('tripHour').value}:{}),
      ...(point||city?{radius:+$('miles').value,nearest:$('tripSort').value==='distance'}:{})},!!initial.fromSearch);
  };
 }
 function initPlan(){
- $('plan').onclick=()=>editPlan();
+ $('plan').onclick=()=>editPlan(trip,'miles');
+ $('drivePlan').onclick=()=>editPlan(trip,trip.drive?.points.length===2||!trip.drive&&pointFor('Halfway')?'both':'one');
  $('clearPlan').onclick=clearPlan;
  $('nowOnly').onclick=()=>applyPlan({...trip,mode:trip.mode==='now'?'any':'now'});
  if(typeof window.setInterval==='function'){

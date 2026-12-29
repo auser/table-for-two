@@ -248,3 +248,9 @@ dialog{overscroll-behavior:contain}
  .planBar button,.pinActions button{min-height:44px;font-size:.84rem;padding-inline:10px}
  #planStatus:not(:empty){flex-basis:100%}
 }
+#planForm .routeConsent{display:flex;align-items:flex-start;gap:9px;font-size:.91rem;background:#e7eee7;padding:12px;border-radius:12px}
+#planForm #routeConsent{min-height:20px;width:20px;flex:none;accent-color:#244e3b}
+#pinSummary{color:#244e3b;font-weight:600}
+.driveTimes{display:grid;gap:2px;margin:8px 0;padding:9px 12px;border-radius:10px;background:#edf3ee;color:#244e3b;font-size:.9rem;font-variant-numeric:tabular-nums}
+.driveTimes small{color:#4d6255}
+@media(max-width:480px){.planBar button{font-size:.82rem;padding-inline:8px}.planBar{gap:4px}}

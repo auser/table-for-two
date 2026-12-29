@@ -102,7 +102,7 @@ function render(){
  $('area').innerHTML=opts([['','All areas'],['San Francisco','San Francisco'],['pen','Peninsula'],['south','South Bay'],...cities.map(c=>[c,c])],city);
  $('all').setAttribute('aria-pressed',!saved);$('saved').setAttribute('aria-pressed',saved);
  $('num').textContent=state.saved.length;
- $('title').textContent=saved?'Saved places':areaSearch?'Near '+planOrigin().name:'Where should we eat?';
+ $('title').textContent=saved?'Saved places':trip.drive?.points.length===2?'Meet halfway':areaSearch?'Near '+planOrigin().name:'Where should we eat?';
 
  $('chips').innerHTML=['All',...types].map((t,i)=>'<button class="chip" data-cat="'+(i-1)+'" aria-pressed="'+(category===i-1)+'">'+t+'</button>').join('');
  const a=$('area').value;
@@ -130,7 +130,7 @@ function render(){
  const badge=p.unread?(p.tried?'Unavailable':'Unchecked'):p.retired?'Archived':blocked(p)?'Cannot accommodate':g.conflicts?g.conflicts+' with conflicts':
   log.ingredients==='yes'&&log.equipment==='yes'?'Recheck on visit':g.diners.length?g.leads+'/'+g.diners.length+' with leads':'Call ahead';
  return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body">'+(p.rankLabel?'<div class="rankLabel">'+esc(p.rankLabel)+'</div>':'')+'<div class="meta"><b>'+esc(p.live?p.kind:types[p.cuisine])+'</b> · '+esc(p.area?p.area+', SF':p.city)+'</div>'+hoursLine(p)+'<h2>'+esc(p.name)+'</h2>'+(g.items.some(x=>x.agreement==='match')?'<p class="small findings">Cross-checked menu · Confirm with kitchen</p>':'')+(p.unread?'<p class="menuState">'+esc(p.dish)+' · View website</p>':groupCard(p))+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">'+(p.unread?'View place':'View menu')+'</button></div></div></article>';
- }).join('')||'<div class="empty"><h2>'+(task?'Checking restaurants…':saved?'No saved places here':'No matches yet')+'</h2><p>'+(task?'Menus will appear as they are read.':areaSearch?'Adjust the filters or try a wider radius. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>';
+ }).join('')||'<div class="empty"><h2>'+(task?trip.drive&&!task.scanning?'Comparing drives…':'Checking restaurants…':saved?'No saved places here':'No matches yet')+'</h2><p>'+(task?'Menus will appear as they are read.':trip.drive?'Check the drive limits and arrival time, or try another cuisine. Only places with routes for all drivers can appear.':areaSearch?'Adjust the filters or try a wider radius. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>';
 }
 function reset(mode=false){leaveCity();trip={mode:'any'};for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}
 const optionsToggle=$('optionsToggle');
@@ -138,7 +138,7 @@ optionsToggle.onclick=()=>optionsToggle.setAttribute('aria-expanded',optionsTogg
 $('all').onclick=()=>reset();$('saved').onclick=()=>reset(true);
 $('showMore').onclick=()=>{visibleCount+=36;render()};
 $('area').onchange=render;$('search').oninput=()=>{clearDiscovery();render()};
-$('chips').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){category=Number(b.dataset.cat);updateCuisine();$('chips').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
+$('chips').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){category=Number(b.dataset.cat);if(trip.drive)applyPlan(trip);else updateCuisine();$('chips').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
 function heart(id,p=shown.find(x=>x.id===id)){state.saved=isSaved(id)?state.saved.filter(v=>v!==id):[...state.saved,id];if(p)remember(p);persist();render()}
 $('grid').onclick=e=>{
  const save=e.target.closest('[data-save]');
