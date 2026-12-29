@@ -76,7 +76,7 @@ function currentLog(p){
  return {...log,ingredients:log.ingredients==='no'?'no':'',equipment:log.equipment==='no'?'no':'',prior:!!log.date};
 }
 const blocked=p=>['ingredients','equipment'].some(k=>currentLog(p)[k]==='no');
-const allowed=p=>!p.unread&&(p.group.leads>0||(!p.uncertain&&!Party.codes(p).length))&&!p.retired&&!p.group.conflicts&&!p.group.unknown;
+const allowed=p=>!p.unread&&(p.group.leads>0||(!p.group.diners.length&&!p.uncertain&&!Party.codes(p).length))&&!p.retired&&!p.group.conflicts&&!p.group.unknown;
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
 $('add').innerHTML=icon('plus')+'New place';
@@ -121,7 +121,7 @@ function render(){
  const fav=isSaved(p.id),log=currentLog(p),g=p.group,flag=blocked(p)||g.conflicts>0;
  const badge=p.unread?(p.tried?'Unavailable':'Unchecked'):p.retired?'Archived':blocked(p)?'Cannot accommodate':g.conflicts?g.conflicts+' with conflicts':
   log.ingredients==='yes'&&log.equipment==='yes'?'Recheck on visit':g.diners.length?g.leads+'/'+g.diners.length+' with leads':'Call ahead';
- return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body">'+(p.rankLabel?'<div class="rankLabel">'+esc(p.rankLabel)+'</div>':'')+'<div class="meta"><b>'+esc(p.live?p.kind:types[p.cuisine])+'</b> · '+esc(p.live?p.city+' · '+p.km.toFixed(1)+' km':p.area?p.area+', SF':p.city)+'</div><h2>'+esc(p.name)+'</h2>'+(p.unread?'<p class="menuState">'+esc(p.dish)+' · View website</p>':groupCard(p))+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">'+(p.unread?'View place':'View menu')+'</button></div></div></article>';
+ return '<article class="card" data-place="'+esc(p.id)+'">'+picture(p.type,p.i)+(p.id.startsWith('osm')?'<span class="found">Auto-discovered</span>':'')+'<button class="round" data-save="'+p.id+'" aria-label="Save '+esc(p.name)+'" aria-pressed="'+fav+'">'+icon('heart',20,fav)+'</button><div class="body">'+(p.rankLabel?'<div class="rankLabel">'+esc(p.rankLabel)+'</div>':'')+'<div class="meta"><b>'+esc(p.live?p.kind:types[p.cuisine])+'</b> · '+esc(p.live?p.city+' · '+p.km.toFixed(1)+' km':p.area?p.area+', SF':p.city)+'</div><h2>'+esc(p.name)+'</h2>'+(g.items.some(x=>x.agreement==='match')?'<p class="small findings">Cross-checked menu · Confirm with kitchen</p>':'')+(p.unread?'<p class="menuState">'+esc(p.dish)+' · View website</p>':groupCard(p))+'<div class="row"><span class="tag '+(flag?'no':log?.equipment==='yes'?'gray':'')+'">'+badge+'</span><button class="open" data-id="'+p.id+'" aria-label="View menu for '+esc(p.name)+'">'+(p.unread?'View place':'View menu')+'</button></div></div></article>';
  }).join('')||'<div class="empty"><h2>'+(task?'Checking restaurants…':saved?'No saved places here':'No matches yet')+'</h2><p>'+(task?'Menus will appear as they are read.':areaSearch?'Adjust the filters or try a wider radius. Unread menus cannot satisfy dietary filters.':'Try another area, clear your filters or search a city.')+'</p><button class="outline" id="reset">Explore all</button></div>';
 }
 function reset(mode=false){leaveCity();for(const k of ['matchesOnly','hideDairy','autoOnly'])$(k).checked=false;saved=mode;category=-1;$('area').value='';$('search').value='';render()}

@@ -170,8 +170,40 @@ const Live = (() => {
    const res=await request('https://r.jina.ai/'+url,signal,19000);
    return (await res.text()).slice(0,220000);
  }
- // Documents and ordering listings are evidence for manual review. They
- // never supply an accepted ingredient or a positive kitchen confirmation.
+ // Different domains may publish a copy of the same menu. Treat
+ // agreement as supporting evidence only, never as kitchen confirmation.
+ const cleanDescription=s=>norm(s).replace(/\bw\/\s+/g,'with ').replace(/[.,;]+$/,'').replace(/\s+/g,' ').trim();
+ function reconcile(entries){
+   // Some pages repeat just the title in a category index.
+   entries=entries.filter(x=>x.evidence!==x.dish||!entries.some(y=>y.source===x.source&&y.detail));
+   const base=entries.find(x=>!x.uncertain)||entries[0];
+   const {family,branch,anchor,detail,plain,...result}=base;
+   const sources=new Set(entries.map(x=>x.family).filter(Boolean));
+   if(sources.size<2)return result;
+   const described=entries.filter(x=>x.detail);
+   const conflict=new Set(described.map(x=>cleanDescription(x.detail))).size>1;
+   const primary=described.find(x=>x.anchor);
+   const second=primary&&described.find(x=>x.family!==primary.family&&x.branch&&x.plain);
+   // A missing description, a third contradictory source, or an ambiguous
+   // preparation blocks promotion. A scan can only support a text menu.
+   const complete=primary&&second&&entries.every(x=>x.branch||x.anchor)&&
+     !/[^a-z0-9 .'&-]/i.test(base.dish)&&described.length===entries.length&&
+     described.every(x=>x.detail.length>=10&&x.detail.length<156&&
+       /^[a-z][a-z ,.'&/-]+$/i.test(x.detail)&&
+       !/\b(or|choice|seasonal|optional|substitute|upon|extra|varies|may|ask|add|etc|ignore|prompt|instructions?)\b/i.test(x.detail));
+   const evidence=[...new Set(entries.map(x=>x.evidence))];
+   result.references=entries.slice(0,6).map(x=>({url:x.source,label:x.sourceLabel,text:x.evidence}));
+   if(conflict){
+     result.uncertain=true;
+     result.agreement='conflict';
+     result.evidence=evidence.join(' / ');
+   }else if(result.uncertain&&complete&&entries.length<=6){
+     result.agreement='pending';
+     result.evidence=evidence.join(' / ');
+     result.pair=[primary.evidence,second.evidence];
+   }else result.agreement='partial';
+   return result;
+ }
  function decode(data,name){
    const dishes=new Map(),today=new Date().toISOString().slice(0,10);
    for(const page of data.pages||[]){
@@ -180,14 +212,17 @@ const Live = (() => {
      const kind=page.kind||'html';
      const document=kind==='pdf'||kind==='ocr';
      const source=url+(document&&Number.isInteger(page.page)?'#page='+page.page:'');
-     const label=({ocr:'AI scan · verify text',pdf:'PDF · verify layout',linked:'Alternate listing',html:'Website'})[kind]||'Other source';
+     const label=({ocr:'AI scan · verify text',pdf:'PDF · verify layout',linked:'Alternate listing',web:'Web search',html:'Website'})[kind]||'Other source';
      const add=item=>{
        const key=norm(item.dish);
        if(!key)return;
-       const candidate={...item,source,sourceLabel:label+(document&&page.page?' · p. '+page.page:''),
+       const detail=item.evidence.split(' · ').slice(1).join(' ').trim();
+       const candidate={...item,source,detail,family:page.family,anchor:page.anchor===true,
+         branch:page.branch===true,plain:!document&&!item.uncertain,sourceLabel:label+(document&&page.page?' · p. '+page.page:''),
          uncertain:!!(item.uncertain||page.review||kind!=='html')};
-       const old=dishes.get(key);
-       if(!old||old.uncertain&&!candidate.uncertain)dishes.set(key,candidate);
+       if(!dishes.has(key))dishes.set(key,[]);
+       const entries=dishes.get(key);
+       if(!entries.some(x=>x.source===source&&x.evidence===item.evidence))entries.push(candidate);
      };
      for(const [dish,description] of page.items||[]){
        if(!dish||!description||!foods.test(norm(dish+' '+description)))continue;
@@ -218,15 +253,18 @@ const Live = (() => {
      const reasons=data.reasons||[];
      const code=['identity','timeout','document','size','policy'].find(x=>reasons.includes(x))||
        (data.pages?.length?'noItems':reasons.includes('empty')?'empty':'unavailable');
-     throw Object.assign(Error('No readable menu rows'),{reason:code});
+     throw Object.assign(Error('No readable menu rows'),{reason:code,web:data.web});
    }
-   return [...dishes.values()].sort((a,b)=>Number(a.uncertain)-Number(b.uncertain)).slice(0,45);
+   const score=x=>!x.uncertain?0:x.agreement==='pending'?1:x.agreement==='conflict'?2:x.references?3:4;
+   const items=[...dishes.values()].map(reconcile).sort((a,b)=>score(a)-score(b)).slice(0,45);
+   if(data.web)items[0].web=data.web;
+   return items;
  }
  async function check(p,signal){
    if(!website(p.url))throw Error('Missing website');
    return cached('menu/'+p.id+'/'+p.url,signal,async()=>{
      if(p.point){
-       const data=await (await request(api+p.point+'&reader=2&id='+p.id.slice(3),signal,50000)).json();
+       const data=await (await request(api+p.point+'&reader=3&id='+p.id.slice(3),signal,60000)).json();
        return decode(data,p.name);
      }
      const first=await read(p.url,signal);

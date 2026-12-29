@@ -1,6 +1,8 @@
 """Public directory and menu reader. Never accept a URL or a dietary request."""
 import functools
 import hashlib
+import gzip
+import io
 import os
 from pathlib import Path
 import subprocess
@@ -17,7 +19,8 @@ import time
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
-from tools import refresh, menu_sources as sources
+from tools import refresh, menu_sources as sources, webmenu
+from concurrent.futures import ThreadPoolExecutor
 
 ORIGIN = 'https://auser.github.io'
 SERVERS = ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']
@@ -38,6 +41,12 @@ def get(url,limit=2_000_000,timeout=6):
         conn.request('GET',(u.path or '/')+('?'+u.query if u.query else ''),headers={'User-Agent':refresh.UA})
         res=conn.getresponse()
         body=res.read(limit+1)
+        if len(body)<=limit and body.startswith(b'\x1f\x8b'):
+            try:
+                with gzip.GzipFile(fileobj=io.BytesIO(body)) as compressed:
+                    body=compressed.read(limit+1)
+            except (OSError,EOFError) as exc:
+                raise ValueError('invalid compression') from exc
         if len(body)>limit:
             raise ValueError('large response')
         return res.status,urljoin(url,res.getheader('location','')),res.getheader('content-type',''),body
@@ -211,7 +220,7 @@ def search(params):
         code,_,_,data=get('https://geocoding-api.open-meteo.com/v1/search?'+urlencode({'name':name,'count':12,'language':'en'}))
         if code!=200:raise RuntimeError('geocoder unavailable')
         return json.loads(data)
-    if set(params)-{'lat','lng','km','id','reader'} or params.get('reader','2')!='2':
+    if set(params)-{'lat','lng','km','id','reader'} or params.get('reader','2') not in ('2','3'):
         raise ValueError('unknown parameters')
     lat,lng,km=round(float(params['lat']),4),round(float(params['lng']),4),int(params['km'])
     if not (-90<=lat<=90 and -180<=lng<=180 and km in (2,5,10,20)):
@@ -227,11 +236,20 @@ def search(params):
     urls=list(dict.fromkeys(map_urls(tags)))
     if not urls:raise ValueError('unknown place')
     url,*other=urls
-    if params.get('reader')=='2':
+    if params.get('reader') in ('2','3'):
         alternate=sources.listed(tags,oid)
         if alternate and alternate not in urls:other.append(alternate)
-        return expanded(url,period,tags['name'],tags.get('addr:housenumber',''),
+        args=(url,period,tags['name'],tags.get('addr:housenumber',''),
                         tags.get('phone') or tags.get('contact:phone',''),tags.get('addr:city',''),tuple(other))
+        if params['reader']=='2':return expanded(*args)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            extra=executor.submit(webmenu.extra,tags,oid,[url,*other],get)
+            primary=expanded(*args)
+            try:
+                status,more=extra.result()
+                return webmenu.combine(primary,tags,url,status,more,alternate)
+            except (ValueError,OSError,TypeError,http.client.HTTPException):
+                return dict(primary,web='offline')
     return {'pages':pages(url,period)}
 
 

@@ -18,7 +18,7 @@
 <button class="primary" id="discover">Find restaurants</button>
 </form>
 <div id="understood" class="small" aria-live="polite"></div>
-<div class="searchPrefs"><label><input type="checkbox" id="useAI"> Rank with on-device AI</label>
+<div class="searchPrefs"><label><input type="checkbox" id="useAI"> Cross-check &amp; rank with on-device AI</label>
 <span class="small muted" id="aiHint">Optional · About 300 MB on first use · Your profiles stay here</span></div>
 <div class="nearbyRow" id="quickCities" aria-label="Bay Area live searches"></div>
 <details id="citySettings"><summary>Other cities &amp; search radius</summary>
@@ -28,13 +28,14 @@
 <select id="radius" aria-label="Distance from city center"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="20">20 km</option></select>
 <button class="primary" id="lookup">Search city</button>
 </form>
-<p class="small muted">Search keeps checking matching websites near the city center while this tab is open. You can pause and resume. Listings come from OpenStreetMap. City lookup by <a href="https://open-meteo.com/">Open-Meteo</a> and GeoNames. Menu lookup uses Vercel with Jina Reader as a fallback. Dietary filters stay here.</p></details>
+<p class="small muted">Search keeps checking matching websites near the city center while this tab is open. You can pause and resume. Listings come from OpenStreetMap. City lookup by <a href="https://open-meteo.com/">Open-Meteo</a> and GeoNames. Vercel searches the web via Mwmbl using public restaurant names and addresses. Jina Reader is a fallback for map lookups. Dietary filters stay here.</p></details>
 <div class="cityBar"><select hidden aria-label="Choose city" id="cityOptions"></select><span id="liveStatus" role="status"></span>
 <button hidden id="stopCity" class="outline">Stop</button><button hidden id="moreCity" class="primary">Resume search</button><button hidden id="returnHome" class="outline">Back to Bay Area</button></div>
 <progress id="scanProgress" aria-label="Menu search progress" hidden></progress>
 <details hidden id="scanDetails"><summary id="scanSummary">Menu sources</summary>
-<p class="small muted">Open a restaurant to check its sources. Scans, PDFs and alternate listings can miss ingredients or refer to another location. Review-only dishes are excluded from recommendations.</p>
+<p class="small muted">Open a restaurant to check its sources. Cross-checks compare descriptions from separate sites. They may share a menu or omit ingredients. Incomplete or conflicting entries stay out of recommendations. Cross-checked dishes still need kitchen confirmation for allergies, strict food lists and requests to avoid shared equipment.</p>
 <div id="scanRows"></div></details>
+<div id="crossStatus" class="small muted" role="status"></div>
 <div id="rankStatus" role="status" hidden></div>
 </section>
 <div class="tools"><div id="chips"></div></div>

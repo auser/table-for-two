@@ -104,7 +104,9 @@ const Party = (() => {
         !(x==='sake'&&approved.includes('salmon'))&&!approved.includes(x));
       if(unknown.length)questions.push('Confirm all components');
     }
-    if(item.uncertain)questions.push('Check incomplete or unfamiliar menu text');
+    if(item.agreement==='match'&&(limited||person.allergies||person.contact==='avoid'))
+      questions.push('Cross-checked listing only. Confirm with the kitchen');
+    if(item.uncertain)questions.push(item.agreement==='conflict'?'Menu descriptions differ':'Check incomplete or unfamiliar menu text');
     if(!item.evidence?.trim())questions.push('No menu description');
     if(limited&&item.type==='other'&&!Object.values(person.foods).flatMap(split).map(normalize).includes(normalize(item.dish)))
       questions.push('Confirm all components');
@@ -112,7 +114,7 @@ const Party = (() => {
     return {item,level,conflict,questions:[...new Set(questions)],hits:evaluation.hits};
   }
   function compare(place,people,wanted=[]){
-    const items=[{dish:place.dish,uncertain:place.uncertain,sourceLabel:place.sourceLabel,type:place.type,evidence:place.evidence,source:place.source||place.url,checked:place.checked},...(place.options||[])];
+    const items=[{dish:place.dish,uncertain:place.uncertain,sourceLabel:place.sourceLabel,references:place.references,agreement:place.agreement,type:place.type,evidence:place.evidence,source:place.source||place.url,checked:place.checked},...(place.options||[])];
     const diners=people.filter(p=>p.active).map(person=>{
       const choices=items.map(item=>{
         const result=check(item,person);

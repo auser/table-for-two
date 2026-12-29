@@ -89,7 +89,7 @@ const openAssistant=(()=>{
  }
  function rank(){
    clearTimeout(timer);
-   stateAI('ranking','Comparing '+rows.length+' options on this device…');
+   stateAI('ranking',pending.kind==='compare'?'Cross-checking two menu sources on this device…':'Comparing '+rows.length+' options on this device…');
    timer=setTimeout(()=>fail('Local inference timed out.'),420000);
    worker.postMessage(pending);
  }
@@ -98,7 +98,7 @@ const openAssistant=(()=>{
    $('modelProgress').removeAttribute('value');
    timer=setTimeout(()=>fail('Model loading timed out.'),300000);
    try{
-     const instance=new Worker('./chef-worker.mjs?v=1',{type:'module'});
+     const instance=new Worker('./chef-worker.mjs?v=2',{type:'module'});
      worker=instance;
      worker.onerror=()=>{if(worker===instance)fail('The local model could not start.')};
      worker.onmessage=({data})=>{
@@ -111,7 +111,15 @@ const openAssistant=(()=>{
        }else if(data.kind==='ready')rank();
        else if(data.kind==='unsupported')fail('No compatible WebGPU adapter was found.');
        else if(data.kind==='failed')fail(data.stage==='load'?'Model unavailable. Check storage, connection and WebGPU.':'The model could not complete the comparison.');
-       else if(MenuAssistant.accept(data,rows,job)){
+       else if(pending?.kind==='compare'){
+         if(!main||data.kind!=='comparison'||data.job!==job||!['match','review'].includes(data.verdict)){
+           fail('Could not verify menu comparison.');return;
+         }
+         clearTimeout(timer);pending=null;
+         const listener=main;main=null;
+         stateAI('ready','AI is ready on this device.');
+         listener.done(data.verdict);
+       }else if(MenuAssistant.accept(data,rows,job)){
          clearTimeout(timer);pending=null;
          if(main){
            const listener=main;main=null;rows=[];
@@ -184,9 +192,18 @@ const openAssistant=(()=>{
    cancelMain();
    if(!enabled)shutdown('');
    setOptIn(enabled);
-   if(discovery){discovery.model=null;discovery.aiError=null;render()}
+   if(areaSearch)areaSearch.auditError=false;
+   if(discovery){discovery.model=null;discovery.aiError=null}
+   if(areaSearch||discovery)render();
  };
  open.cancelMain=cancelMain;
+ open.crosscheck=(pair,listener)=>{
+   if(!hasGPU||dialog.open||main||pending)return false;
+   main=listener;rows=[];
+   pending={kind:'compare',job:++job,pair};
+   if(phase==='ready')rank();else start();
+   return true;
+ };
  open.rankMain=(list,request,listener)=>{
    if(dialog.open||!hasGPU){listener.cancel();return}
    cancelMain();

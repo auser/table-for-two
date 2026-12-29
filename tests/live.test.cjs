@@ -164,3 +164,51 @@ test('structured menu data wins over duplicate scans and marketing headings do n
  assert.throws(()=>Live.decode({pages:[{source,text:'### What makes sushi different?\nFresh fish from the coast\n### Premium Ingredients\nFresh seafood and Japanese cuisine'}]}),{reason:'noItems'});
  assert.throws(()=>Live.decode({pages:[],reasons:['policy']}),{reason:'policy'});
 });
+
+function menuSource(family,detail,changes={}){
+ return {family,detail,source:'https://'+family+'/menu',kind:'linked',branch:true,review:true,
+    text:'Salmon roll $14\n'+detail,...changes};
+}
+test('a corroborated dish needs distinct providers, matching branch, anchor, details and model agreement',()=>{
+ const a=menuSource('example.org','With cucumber and rice',{anchor:true});
+ const b=menuSource('orders.org','with cucumber and rice.',{kind:'web'});
+ const [item]=Live.decode({pages:[a,b]});
+ assert.equal(item.agreement,'pending');
+ assert.equal(item.references.length,2);
+ assert.equal(party.check(item,party.profile({},'test')).level,1);
+ for(const bad of [{family:a.family},{branch:false},{kind:'ocr'},{text:'Salmon roll $14'}]){
+   const [row]=Live.decode({pages:[a,{...b,...bad}]});
+   assert(row.uncertain);
+   assert(!row.pair);
+ }
+ assert(!Live.decode({pages:[{...a,anchor:false},b]})[0].pair);
+ const confirmed={...item,agreement:'match',uncertain:false};
+ assert.equal(party.check(confirmed,party.profile({avoid:'dairy'},'t')).level,0);
+ assert.equal(party.check(confirmed,party.profile({avoid:'fish'},'t')).level,2);
+ for(const restrictions of [{foods:{fish:'salmon'}},{contact:'avoid'},{allergies:'dairy'}])
+   assert.notEqual(party.check(confirmed,party.profile(restrictions,'t')).level,0);
+});
+test('a third description with a conflicting ingredient vetoes an otherwise matching pair',()=>{
+ const pages=[menuSource('example.org','With cucumber and rice',{anchor:true,kind:'html',review:false}),
+    menuSource('order.org','With cucumber and rice'),menuSource('other.org','With cucumber and rice and butter')];
+ const [row]=Live.decode({pages});
+ assert.equal(row.agreement,'conflict');
+ assert(row.uncertain&&!row.pair);
+ assert.equal(party.check(row,party.profile({avoid:'dairy'},'t')).level,2);
+});
+test('a late or rejected on-device comparison cannot clear a dish',()=>{
+ const vm=require('node:vm'),fs=require('node:fs');
+ const item={tried:true,options:[],agreement:'pending',pair:['a','a'],uncertain:true};
+ let cb;
+ const ctx={item,$:()=>({checked:true}),openAssistant:{crosscheck:(pair,callbacks)=>{cb=callbacks;return true}},
+   isSaved:()=>false,render(){},state:{log:{}}};
+ vm.createContext(ctx);
+ vm.runInContext(fs.readFileSync('public/city.js','utf8'),ctx);
+ vm.runInContext('areaSearch={rows:[item]};checkSources();areaSearch=null',ctx);
+ cb.done('match');
+ assert.equal(item.uncertain,true);
+ ctx.progress=()=>{};
+ vm.runInContext('areaSearch={rows:[item]};checkSources()',ctx);
+ cb.done('review');
+ assert.equal(item.uncertain,true);
+});

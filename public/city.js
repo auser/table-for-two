@@ -66,9 +66,24 @@ function showSources(checked){
  box.hidden=!checked.length;
  const review=checked.filter(p=>p.reviewOnly).length,unavailable=checked.filter(p=>p.unread).length;
  $('scanSummary').textContent='Menu sources · '+(checked.length-unavailable-review)+' with details · '+review+' review only · '+unavailable+' unavailable';
+ const count=checked.filter(p=>[p,...(p.options||[])].some(x=>x.agreement==='match')).length;
+ if(count)$('scanSummary').textContent+=' · '+count+' with cross-checked dishes';
  if(!box.open)return;
- const status=p=>p.unread?p.note:p.reviewOnly?'Review only':'With details';
- $('scanRows').innerHTML=checked.map(p=>{
+ const status=p=>{
+   const result=p.unread?p.note:p.reviewOnly?'Review only':'With details';
+   const items=[p,...(p.options||[])];
+   const agreed=items.filter(x=>x.agreement==='match').length;
+   const conflicts=items.filter(x=>x.agreement==='conflict').length;
+   const waiting=items.some(x=>x.agreement==='pending');
+   const web=p.web==='searched'?'Web searched':p.web?'Web search unavailable':'';
+   return [result,agreed&&agreed+' cross-checked',conflicts&&conflicts+' differing descriptions',
+     waiting&&($('useAI').checked?'AI check pending':'Enable AI to cross-check'),web].filter(Boolean).join(' · ');
+ };
+ // List cross-checked restaurants first for diners who still need
+ // kitchen confirmation, even when they are outside the ranked results.
+ const byEvidence=p=>[p,...(p.options||[])].filter(x=>x.agreement==='match').length;
+ const ordered=checked.slice().sort((a,b)=>byEvidence(b)-byEvidence(a)||Number(a.unread)-Number(b.unread));
+ $('scanRows').innerHTML=ordered.map(p=>{
    const sources=p.unread?'':[...new Set([p,...(p.options||[])].map(x=>(x.sourceLabel||'Website').split(' · ')[0]))].join(', ')+' · ';
    return '<button class="outline" data-check="'+esc(p.id)+'"><span>'+esc(p.name)+'</span><span class="small muted">'+esc(sources+status(p))+'</span></button>';
  }).join('');
@@ -118,7 +133,7 @@ async function batch(signal,list){
          retryAt=Math.max(retryAt,Date.now()+e.retryAfter);
          break;
        }
-       p.dish='Menu unavailable';p.note=menuReasons[e.reason]||(e.name==='TimeoutError'?menuReasons.timeout:menuReasons.unavailable);
+       p.web=e.web;p.dish='Menu unavailable';p.note=menuReasons[e.reason]||(e.name==='TimeoutError'?menuReasons.timeout:menuReasons.unavailable);
      }
      p.tried=true;
      remember(p);
@@ -167,6 +182,7 @@ async function scanMenus(signal,one=null){
 }
 function pauseSearch(){
  const scanning=task?.scanning;
+ if(areaSearch?.auditing)openAssistant.cancelMain();
  stopCity();
  if(scanning){areaSearch.paused=true;persist()}
  else if(discovery?.waiting)clearDiscovery();
@@ -251,6 +267,8 @@ function clearDiscovery(){
  if(task?.scanning&&areaSearch)areaSearch.paused=true;
  stopCity();
  cityStatus('');
+ if(areaSearch?.auditing)openAssistant.cancelMain();
+ $('crossStatus').textContent='';
  if(!discovery)return;
  discovery=null;
  openAssistant.cancelMain();
@@ -259,7 +277,52 @@ function rankingStatus(message){
  $('rankStatus').textContent=message;
  $('rankStatus').hidden=!message;
 }
+// Reuse the existing local model one comparison at a time. A model can
+// veto matched descriptions but cannot select its own sources or dishes.
+function checkSources(){
+ const area=areaSearch;
+ if(!area||area.paused||area.auditError||area.auditing||!$('useAI').checked||
+    (task&&!task.checkpoint)||discovery?.waiting||discovery?.inference)return;
+ const p=area.rows.find(r=>r.tried&&!r.unread&&[r,...r.options].some(x=>x.agreement==='pending'));
+ if(!p)return;
+ const item=[p,...p.options].find(x=>x.agreement==='pending');
+ const pair=item.pair;
+ area.auditing=item;
+ const started=openAssistant.crosscheck(pair,{
+   status:message=>{if(areaSearch===area)$('crossStatus').textContent=message},
+   cancel:()=>{area.auditing=null;$('crossStatus').textContent=''},
+   fail:reason=>{
+     area.auditing=null;area.auditError=true;
+     if(areaSearch!==area)return;
+     $('crossStatus').textContent=reason+' Unchecked items remain review only.';
+     if(discovery)discovery.aiError=reason;
+     render();
+   },
+   done:verdict=>{
+     if(areaSearch!==area||area.auditing!==item||item.pair!==pair)return;
+     area.auditing=null;
+     $('crossStatus').textContent='';
+     item.agreement=verdict;
+     if(verdict==='match'){
+       item.uncertain=false;
+       if(p.uncertain){
+         // Keep the primary card, source and phone script on the same dish.
+         const old={};
+         for(const key of Object.keys(item)){old[key]=p[key];p[key]=item[key]}
+         p.options[p.options.indexOf(item)]=old;
+       }
+       p.reviewOnly=false;
+       p.note='Cross-checked menu descriptions. Confirm the location, ingredients and shared equipment before ordering.';
+     }
+     area.checks?.groups.delete(p);
+     if(isSaved(p.id)||state.log[p.id]){remember(p);persist()}
+     progress();render();
+   }
+ });
+ if(!started)area.auditing=null;
+}
 function rankResults(places,q){
+ checkSources();
  const flow=discovery;
  if(!flow)return places;
  if(flow.waiting)return [];
@@ -278,10 +341,10 @@ function rankResults(places,q){
  const n=people.length;
  const basis=n?(n===1?'Ranked by dish options for one diner.':'Ranked for '+n+' diners. Places with more options for the most limited diner come first.'):'No diners selected. Ranked by menu options only.';
  if(!ranked.length){
-   rankingStatus(task?'Checking menus for possible dishes…':'No menu matched all checks. Try more menus or confirm details directly with a kitchen.');
+   rankingStatus(task||areaSearch?.auditing?'Checking menus for possible dishes…':'No menu matched all checks. Open Menu sources for dishes to verify with the kitchen.');
    return [];
  }
- if((!task||task.checkpoint)&&!flow.model&&!flow.inference&&!flow.aiError&&$('useAI').checked&&list.length>1){
+ if(!areaSearch?.auditing&&(!task||task.checkpoint)&&!flow.model&&!flow.inference&&!flow.aiError&&$('useAI').checked&&list.length>1){
    const model=flow.model={context,message:'Preparing on-device comparison…'};
    flow.inference=model;
    const current=()=>discovery===flow&&flow.model===model;
