@@ -77,7 +77,7 @@ function showSources(checked){
    const waiting=items.some(x=>x.agreement==='pending');
    const web=p.web==='searched'?'Web searched':p.web?'Web search unavailable':'';
    return [result,agreed&&agreed+' cross-checked',conflicts&&conflicts+' differing descriptions',
-     waiting&&($('useAI').checked?'AI check pending':'Enable AI to cross-check'),web].filter(Boolean).join(' · ');
+     waiting&&($('crossAI').checked?'AI check pending':'Enable Cross-check menus'),web].filter(Boolean).join(' · ');
  };
  // List cross-checked restaurants first for diners who still need
  // kitchen confirmation, even when they are outside the ranked results.
@@ -182,7 +182,7 @@ async function scanMenus(signal,one=null){
 }
 function pauseSearch(){
  const scanning=task?.scanning;
- if(areaSearch?.auditing)openAssistant.cancelMain();
+ if(areaSearch?.auditing)openAssistant.cancelChecks();
  stopCity();
  if(scanning){areaSearch.paused=true;persist()}
  else if(discovery?.waiting)clearDiscovery();
@@ -267,7 +267,7 @@ function clearDiscovery(){
  if(task?.scanning&&areaSearch)areaSearch.paused=true;
  stopCity();
  cityStatus('');
- if(areaSearch?.auditing)openAssistant.cancelMain();
+ if(areaSearch?.auditing)openAssistant.cancelChecks();
  $('crossStatus').textContent='';
  if(!discovery)return;
  discovery=null;
@@ -277,12 +277,24 @@ function rankingStatus(message){
  $('rankStatus').textContent=message;
  $('rankStatus').hidden=!message;
 }
-// Reuse the existing local model one comparison at a time. A model can
-// veto matched descriptions but cannot select its own sources or dishes.
+function resetComparisons(area){
+ for(const p of area.rows){
+   if(!p.tried||p.unread)continue;
+   const items=[p,...p.options];
+   if(!items.some(x=>x.agreement==='match'))continue;
+   for(const item of items){
+     if(item.agreement==='match'){item.agreement='pending';item.uncertain=true}
+   }
+   p.reviewOnly=items.every(x=>x.uncertain);
+   if(p.reviewOnly)p.note='Review only. Verify the location and original menu with the kitchen.';
+   area.checks?.groups.delete(p);
+   if(isSaved(p.id)||state.log[p.id]){remember(p);persist()}
+ }
+}
+// Only the public excerpts of previously screened pairs reach the worker.
 function checkSources(){
  const area=areaSearch;
- if(!area||area.paused||area.auditError||area.auditing||!$('useAI').checked||
-    (task&&!task.checkpoint)||discovery?.waiting||discovery?.inference)return;
+ if(!area||area.paused||area.auditError||area.auditing||!$('crossAI').checked||discovery?.waiting)return;
  const p=area.rows.find(r=>r.tried&&!r.unread&&[r,...r.options].some(x=>x.agreement==='pending'));
  if(!p)return;
  const item=[p,...p.options].find(x=>x.agreement==='pending');
@@ -295,7 +307,6 @@ function checkSources(){
      area.auditing=null;area.auditError=true;
      if(areaSearch!==area)return;
      $('crossStatus').textContent=reason+' Unchecked items remain review only.';
-     if(discovery)discovery.aiError=reason;
      render();
    },
    done:verdict=>{

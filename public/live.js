@@ -200,7 +200,9 @@ const Live = (() => {
    }else if(result.uncertain&&complete&&entries.length<=6){
      result.agreement='pending';
      result.evidence=evidence.join(' / ');
-     result.pair=[primary.evidence,second.evidence];
+     // Prices often sit next to the title in scans. The parser has
+     // already separated the dish title. Keep both raw excerpts for review.
+     result.pair=[primary,second].map(x=>x.dish+' · '+x.detail);
    }else result.agreement='partial';
    return result;
  }

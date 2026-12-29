@@ -99,3 +99,7 @@ label.entry{display:block;font-size:.93rem;font-weight:600;margin-top:14px}.entr
 #scanRows{display:grid;gap:6px;max-height:20rem;overflow:auto;padding:4px}
 #scanRows button{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;text-align:left;padding:10px 14px;overflow-wrap:anywhere;min-width:0}
 #scanRows .small{font-weight:400}
+
+.searchPrefs{column-gap:24px}
+.searchPrefs label .small{font-weight:400}
+#crossStatus:not(:empty){margin-top:8px}

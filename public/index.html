@@ -18,8 +18,10 @@
 <button class="primary" id="discover">Find restaurants</button>
 </form>
 <div id="understood" class="small" aria-live="polite"></div>
-<div class="searchPrefs"><label><input type="checkbox" id="useAI"> Cross-check &amp; rank with on-device AI</label>
-<span class="small muted" id="aiHint">Optional · About 300 MB on first use · Your profiles stay here</span></div>
+<div class="searchPrefs">
+<label><input type="checkbox" id="crossAI"> Cross-check menus <span class="small muted" id="crossHint">Local AI · 30 MB</span></label>
+<label><input type="checkbox" id="useAI"> Rank by preference <span class="small muted" id="aiHint">WebGPU · 300 MB</span></label>
+</div>
 <div class="nearbyRow" id="quickCities" aria-label="Bay Area live searches"></div>
 <details id="citySettings"><summary>Other cities &amp; search radius</summary>
 <form id="cityForm">

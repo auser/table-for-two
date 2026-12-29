@@ -89,7 +89,7 @@ const openAssistant=(()=>{
  }
  function rank(){
    clearTimeout(timer);
-   stateAI('ranking',pending.kind==='compare'?'Cross-checking two menu sources on this device…':'Comparing '+rows.length+' options on this device…');
+   stateAI('ranking','Comparing '+rows.length+' options on this device…');
    timer=setTimeout(()=>fail('Local inference timed out.'),420000);
    worker.postMessage(pending);
  }
@@ -98,7 +98,7 @@ const openAssistant=(()=>{
    $('modelProgress').removeAttribute('value');
    timer=setTimeout(()=>fail('Model loading timed out.'),300000);
    try{
-     const instance=new Worker('./chef-worker.mjs?v=2',{type:'module'});
+     const instance=new Worker('./chef-worker.mjs?v=3',{type:'module'});
      worker=instance;
      worker.onerror=()=>{if(worker===instance)fail('The local model could not start.')};
      worker.onmessage=({data})=>{
@@ -111,15 +111,7 @@ const openAssistant=(()=>{
        }else if(data.kind==='ready')rank();
        else if(data.kind==='unsupported')fail('No compatible WebGPU adapter was found.');
        else if(data.kind==='failed')fail(data.stage==='load'?'Model unavailable. Check storage, connection and WebGPU.':'The model could not complete the comparison.');
-       else if(pending?.kind==='compare'){
-         if(!main||data.kind!=='comparison'||data.job!==job||!['match','review'].includes(data.verdict)){
-           fail('Could not verify menu comparison.');return;
-         }
-         clearTimeout(timer);pending=null;
-         const listener=main;main=null;
-         stateAI('ready','AI is ready on this device.');
-         listener.done(data.verdict);
-       }else if(MenuAssistant.accept(data,rows,job)){
+       else if(MenuAssistant.accept(data,rows,job)){
          clearTimeout(timer);pending=null;
          if(main){
            const listener=main;main=null;rows=[];
@@ -185,24 +177,74 @@ const openAssistant=(()=>{
    if(!enabled&&discovery){discovery.model=null;render()}
  }
  $('useAI').disabled=!hasGPU;
- if(!hasGPU)$('aiHint').textContent='WebGPU unavailable · Profile checks and ranking still work.';
+ if(!hasGPU)$('aiHint').textContent='WebGPU unavailable';
  try{$('useAI').checked=hasGPU&&localStorage.getItem('table-for-two.webllm')==='on'}catch{}
  $('useAI').onchange=()=>{
    const enabled=$('useAI').checked;
    cancelMain();
    if(!enabled)shutdown('');
    setOptIn(enabled);
-   if(areaSearch)areaSearch.auditError=false;
    if(discovery){discovery.model=null;discovery.aiError=null}
    if(areaSearch||discovery)render();
  };
  open.cancelMain=cancelMain;
+ // The CPU comparison worker runs independently of optional WebLLM ranking.
+ let checker=null,check=null,serial=0,checkTimer,loaded=false;
+ function closeChecker(){
+   clearTimeout(checkTimer);
+   checker?.terminate();checker=null;loaded=false;
+   const active=check;check=null;
+   return active;
+ }
+ open.cancelChecks=()=>closeChecker()?.cancel();
  open.crosscheck=(pair,listener)=>{
-   if(!hasGPU||dialog.open||main||pending)return false;
-   main=listener;rows=[];
-   pending={kind:'compare',job:++job,pair};
-   if(phase==='ready')rank();else start();
+   if(check)return false;
+   const id=++serial;
+   check=listener;
+   const fail=()=>{if(id===serial)closeChecker()?.fail('Menu comparison unavailable. Toggle Cross-check menus to retry.')};
+   function running(){
+     clearTimeout(checkTimer);
+     listener.status('Cross-checking menu descriptions on this device…');
+     checkTimer=setTimeout(fail,6000);
+   }
+   try{
+     checker??=new Worker('./pair-worker.mjs?v=1',{type:'module'});
+     const instance=checker;
+     checker.onerror=checker.onmessageerror=fail;
+     checker.onmessage=({data})=>{
+       if(checker!==instance||check!==listener||id!==serial)return;
+       if(data?.job!==id)return fail();
+       if(data.kind==='ready'&&!loaded){loaded=true;running();return}
+       if(!loaded||data.kind!=='comparison'||!['match','review'].includes(data.verdict)||
+          (data.verdict==='match'&&!(Number.isFinite(data.similarity)&&data.similarity>=0.90&&data.similarity<=1)))return fail();
+       clearTimeout(checkTimer);check=null;
+       listener.done(data.verdict);
+     };
+     if(loaded)running();
+     else{
+       listener.status('Loading the 30 MB menu checker on this device…');
+       checkTimer=setTimeout(fail,45000);
+     }
+     checker.postMessage({job:id,pair});
+   }catch{fail()}
    return true;
+ };
+ const toggle=$('crossAI');
+ toggle.disabled=typeof Worker==='undefined'||typeof WebAssembly==='undefined';
+ if(toggle.disabled)$('crossHint').textContent='Browser support unavailable';
+ try{
+   const preference=localStorage.getItem('table-for-two.crosscheck')??localStorage.getItem('table-for-two.webllm');
+   toggle.checked=!toggle.disabled&&preference==='on';
+ }catch{}
+ toggle.onchange=()=>{
+   try{localStorage.setItem('table-for-two.crosscheck',toggle.checked?'on':'off')}catch{}
+   if(!toggle.checked)open.cancelChecks();
+   $('crossStatus').textContent='';
+   if(areaSearch){
+     areaSearch.auditError=false;
+     if(!toggle.checked)resetComparisons(areaSearch);
+     render();
+   }
  };
  open.rankMain=(list,request,listener)=>{
    if(dialog.open||!hasGPU){listener.cancel();return}
